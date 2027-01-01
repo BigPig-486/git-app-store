@@ -123,11 +123,11 @@ function customApps(base) {
     {
       id: 'custom:git-app-store-windows', type: 'custom', name: 'Git App-Store 电脑版', developer: 'Git App-Store 团队',
       description: 'Windows 原生桌面客户端（WPF/.NET 8）：无边框自绘窗口、矢量按钮、页面转场动画、内置浏览器，功能与手机端、网页端一致。单文件安装包，双击装好直接打开。',
-      category: '工具', color: '#7A5900', platform: ['windows'], version: '1.3.0',
-      downloadUrl: '/downloads/GitAppStore-1.3.0-Setup.exe', size: 61389089, featured: true, license: 'Apache-2.0',
+      category: '工具', color: '#7A5900', platform: ['windows'], version: '1.4.1',
+      downloadUrl: '/downloads/GitAppStore-1.4.1-Setup.exe', size: 63539782, featured: true, license: 'Apache-2.0',
       icon: '/icon.svg', shots: ['/shots/desktop-home.png', '/shots/mobile-home.png'],
       sourceUrl: 'https://github.com/BigPig-486/git-app-store',
-      changelog: '1.3.0：字号可调、应用图标统一、真实检测更新（含微信/抖音等已装软件）、列表页直接下载带进度、成人内容年龄验证、个人简介与头像、静默安装白名单、单文件安装包。'
+      changelog: '1.4.1：下载改走服务端代理——商店应用的安装包不再由客户端直连 CDN（那样只会拿到一段 988 字节的拦截网页），服务端把挑战跑完再把真包转过来，列表与详情页的下载都能真正拿到文件；顺带修了商店应用「解析不到下载地址」的空地址问题。'
     }
   ];
 }

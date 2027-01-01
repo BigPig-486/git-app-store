@@ -9,7 +9,7 @@
     <AssemblyName>GitAppStore</AssemblyName>
     <RootNamespace>GitAppStore</RootNamespace>
     <ApplicationIcon>icon.ico</ApplicationIcon>
-    <Version>1.3.0</Version>
+    <Version>1.4.1</Version>
     <Product>Git App-Store</Product>
     <Company>Git App-Store</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>

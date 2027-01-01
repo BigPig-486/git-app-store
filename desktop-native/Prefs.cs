@@ -9,7 +9,7 @@ namespace GitAppStore;
 public static class Prefs
 {
     /// <summary>客户端版本（与安装包、服务端发布记录保持一致）。</summary>
-    public const string AppVersion = "1.3.0";
+    public const string AppVersion = "1.4.1";
 
     public static double FontScale { get; private set; } = 1.0;
     public static bool SilentInstall { get; private set; }
