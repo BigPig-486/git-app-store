@@ -136,6 +136,12 @@ input,textarea,select{font:inherit;color:inherit}
 a{color:var(--primary);text-decoration:none}
 h1,h2,h3,h4,p{margin:0}
 :focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:var(--r-xs)}
+/* 手机/平板点击按钮时的蓝色方块（浏览器默认 tap highlight）一律去掉 */
+html{-webkit-tap-highlight-color:transparent}
+*,*::before,*::after{-webkit-tap-highlight-color:transparent}
+/* 鼠标/手指点击不画焦点框，只有键盘 Tab 才显示 focus-visible 那圈 */
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 
 /* ---------- 图标字体（Material Symbols Rounded） ---------- */
 @font-face{
