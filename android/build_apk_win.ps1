@@ -2,7 +2,7 @@
 # 用法：pwsh -File android\build_apk_win.ps1 -Version 1.1.0 -Server "http://xxx.cpolar.top"
 param(
   [string]$Version = '1.1.0',
-  [string]$Server = 'http://72cec509.r29.cpolar.top',
+  [string]$Server = 'https://your-server.example.com',
   [string]$Sdk = 'C:\Android\Sdk',
   [string]$Jdk = 'C:\Android\jdk-17',
   [string]$BuildTools = '34.0.0',

@@ -14,7 +14,7 @@ namespace GitAppStore;
 public static class Api
 {
     // 服务端基址（界面不展示）
-    public const string Base = "http://72cec509.r29.cpolar.top";
+    public const string Base = "https://your-server.example.com";
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(40) };
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };

@@ -175,8 +175,8 @@ node server.js              # 默认 0.0.0.0:2041
 | 项 | 值 |
 |---|---|
 | SMTP | `smtp.163.com`，端口 `465`（SSL） |
-| 发信账号 | `15729351086@163.com` |
-| 授权码 | `ZJigf3736Nw4Cwk6`（IMAP/SMTP 授权码，非登录密码） |
+| 发信账号 | `your-account@163.com` |
+| 授权码 | `YOUR_163_SMTP_AUTH_CODE`（IMAP/SMTP 授权码，非登录密码） |
 
 > 建议：把这个授权码当成密码对待；换自己的邮箱时改后台「设置 → 邮件」即可，无需改代码。邮件标题固定 `Your verification code`，正文中英文双语（含 10 分钟有效期说明）。
 
@@ -234,7 +234,7 @@ tunnels:
     addr: 2041
 ```
 
-- 隧道在线时公网地址即 `http://72cec509.r29.cpolar.top`（已写入 APK、Electron 默认值）
+- 隧道在线时公网地址即 `https://your-server.example.com`（已写入 APK、Electron 默认值）
 - 免费版域名可能变化：换域名后改三处即可 —— `server/server.js` 的 `BASE`（或启动时 `PUBLIC_BASE=`）、安卓 `MainActivity.SERVER_URL`、`desktop/main.js` 的 `SERVER_URL`（构建脚本支持 `-Server` / `GAS_SERVER` 覆盖）
 
 ---

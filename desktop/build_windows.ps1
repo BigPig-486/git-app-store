@@ -6,7 +6,7 @@
 #
 # 用法（在 desktop 目录下，PowerShell 执行）：
 #   powershell -ExecutionPolicy Bypass -File .\build_windows.ps1
-#   powershell -ExecutionPolicy Bypass -File .\build_windows.ps1 -Server http://72cec509.r29.cpolar.top
+#   powershell -ExecutionPolicy Bypass -File .\build_windows.ps1 -Server https://your-server.example.com
 #
 # 产物：dist\GitAppStore-<版本>-win-x64.zip
 # ============================================================================

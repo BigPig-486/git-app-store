@@ -20,7 +20,7 @@ const WEB_DIR = path.join(__dirname, '..', 'web');
 const DL_DIR = path.join(__dirname, 'downloads');
 const SHOT_DIR = path.join(__dirname, 'shots');
 const UP_DIR = dbm.UPLOAD_DIR;
-const BASE = process.env.PUBLIC_BASE || 'http://72cec509.r29.cpolar.top';
+const BASE = process.env.PUBLIC_BASE || 'https://your-server.example.com';
 
 if (!fs.existsSync(DL_DIR)) fs.mkdirSync(DL_DIR, { recursive: true });
 

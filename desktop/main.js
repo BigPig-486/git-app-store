@@ -7,7 +7,7 @@ const { app, BrowserWindow, ipcMain, shell, Menu, session } = require('electron'
 const path = require('path');
 const fs = require('fs');
 
-const SERVER_URL = process.env.GAS_SERVER || 'http://72cec509.r29.cpolar.top';
+const SERVER_URL = process.env.GAS_SERVER || 'https://your-server.example.com';
 let mainWindow = null;
 
 function createWindow() {

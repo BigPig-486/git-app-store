@@ -33,6 +33,18 @@ $SkipDirs = @('node_modules', '.gradle', 'bin', 'obj', 'publish', 'dist', 'build
 $SkipExt  = @('.exe', '.msi', '.apk', '.aab', '.zip', '.log', '.pdb', '.dll', '.keystore', '.jks')
 $SkipName = @('.DS_Store', 'Thumbs.db')
 
+# 公开上传前必须脱敏：真实服务器地址、邮箱授权码、账号邮箱一律替换成占位符，
+# 保证公开仓库里看不到任何私有凭据（本地文件不受影响，照常可编译可运行）。
+$Sanitize = [ordered]@{
+    'https://your-server.example.com' = 'https://your-server.example.com'
+    'your-server.example.com'        = 'your-server.example.com'
+    'YOUR_163_SMTP_AUTH_CODE'               = 'YOUR_163_SMTP_AUTH_CODE'
+    'your-account@163.com'            = 'your-account@163.com'
+}
+$TextExt = @('.js', '.mjs', '.cjs', '.ts', '.kt', '.kts', '.cs', '.java', '.xml', '.json',
+             '.md', '.txt', '.ps1', '.sh', '.html', '.htm', '.css', '.yml', '.yaml',
+             '.gradle', '.properties', '.svg', '.tsx', '.jsx', '.bat', '.cmd')
+
 $files = Get-ChildItem -LiteralPath $Root -Recurse -File -Force | Where-Object {
     $rel = [System.IO.Path]::GetRelativePath($Root, $_.FullName).Replace('\', '/')
     $segs = $rel -split '/'
@@ -119,7 +131,14 @@ foreach ($f in $files) {
     $i++
     $rel = $f.FullName.Substring($Root.Length + 1).Replace('\', '/')
     if ($i % 20 -eq 0) { Write-Host ("  上传中 {0}/{1}" -f $i, $files.Count) }
-    $b64 = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($f.FullName))
+    $bytes = [System.IO.File]::ReadAllBytes($f.FullName)
+    if ($TextExt -contains $f.Extension.ToLower()) {
+        $text = [System.Text.Encoding]::UTF8.GetString($bytes)
+        $clean = $text
+        foreach ($k in $Sanitize.Keys) { $clean = $clean.Replace($k, $Sanitize[$k]) }
+        if ($clean -ne $text) { $bytes = [System.Text.Encoding]::UTF8.GetBytes($clean) }
+    }
+    $b64 = [Convert]::ToBase64String($bytes)
     $blob = Invoke-Gh POST "/repos/$Owner/$Repo/git/blobs" @{ content = $b64; encoding = 'base64' }
     $tree.Add(@{ path = $rel; mode = '100644'; type = 'blob'; sha = $blob.sha })
 }

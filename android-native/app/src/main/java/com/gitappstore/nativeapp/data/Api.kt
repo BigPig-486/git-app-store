@@ -13,7 +13,7 @@ import java.net.URLEncoder
 
 object Api {
     // 服务端基址（不在界面任何位置展示）
-    const val BASE = "http://72cec509.r29.cpolar.top"
+    const val BASE = "https://your-server.example.com"
     private val JSON = "application/json; charset=utf-8".toMediaType()
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")

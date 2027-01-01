@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
 
     public static final String APP_VERSION = "1.0.0";
     /** 默认服务端地址（cpolar 公网）；连接失败时可长按标题栏或在错误弹窗里改，改完写入本机偏好 */
-    public static final String SERVER_URL = "http://72cec509.r29.cpolar.top";
+    public static final String SERVER_URL = "https://your-server.example.com";
     private static final String PREFS = "gas";
     private static final String KEY_SERVER = "server";
 

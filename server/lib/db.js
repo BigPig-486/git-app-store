@@ -13,7 +13,7 @@ const EMPTY = {
   users: [], sessions: {}, codes: {}, reviews: [], catalog: [],
   settings: {
     siteName: 'Git App-Store', adminEmails: [], githubToken: '',
-    mail: { user: '15729351086@163.com', pass: 'ZJigf3736Nw4Cwk6', host: 'smtp.163.com', port: 465, from: 'Git App-Store' },
+    mail: { user: 'your-account@163.com', pass: 'YOUR_163_SMTP_AUTH_CODE', host: 'smtp.163.com', port: 465, from: 'Git App-Store' },
     clientVersion: { android: '1.0.0', desktop: '1.0.0', web: '1.0.0' },
     autoApproveReviews: true,
     /* 验证码覆盖：开启后除真实邮件验证码外，还接受这个固定验证码（调试/自用） */
