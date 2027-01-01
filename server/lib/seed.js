@@ -101,7 +101,8 @@ const STORE_APPS = RAW_STORE.map((a, i) => Object.assign({
   id: 'store:' + a.packageName, type: 'store', icon: '', sourceUrl: '', featured: i < 4,
   shots: [], size: 0, license: '专有软件（非开源）', platform: ['android', 'ios'], adult: false
 }, a, {
-  icon: a.slug ? '/api/icon?u=' + encodeURIComponent('https://cdn.simpleicons.org/' + a.slug + '/' + String(a.color).replace('#', '')) : '',
+  /* 真实官方图标：服务端从应用宝取并缓存；取不到时客户端回落到品牌色首字 */
+  icon: '/api/store/icon?id=' + encodeURIComponent('store:' + a.packageName),
   downloadUrl: '/api/store/apk?id=' + encodeURIComponent('store:' + a.packageName),
   storeUrl: (a.apkPages && a.apkPages[0]) || '',
   /* 版本解析兜底页：应用宝详情页结构稳定，能取到 version_name / apk 直链 */

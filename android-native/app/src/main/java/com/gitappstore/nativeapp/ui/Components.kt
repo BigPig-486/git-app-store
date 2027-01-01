@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import com.gitappstore.nativeapp.data.AppItem
 import kotlin.math.abs
 import kotlin.math.cos
@@ -263,23 +264,30 @@ fun AppIcon(app: AppItem, size: Int = 56) {
         modifier = Modifier.size(size.dp),
     ) {
         if (app.icon.isNotBlank()) {
-            AsyncImage(
+            SubcomposeAsyncImage(
                 model = app.icon,
                 contentDescription = app.name,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize().padding((size * 0.06f).dp),
+                loading = { LetterTile(app, brand, size) },
+                error = { LetterTile(app, brand, size) },
             )
         } else {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    app.name.take(1),
-                    fontSize = (size * 0.42f).sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color.White,
-                    maxLines = 1,
-                )
-            }
+            LetterTile(app, brand, size)
         }
+    }
+}
+
+@Composable
+private fun LetterTile(app: AppItem, brand: Color, size: Int) {
+    Box(Modifier.fillMaxSize().background(brand), contentAlignment = Alignment.Center) {
+        Text(
+            app.name.take(1),
+            fontSize = (size * 0.42f).sp,
+            fontWeight = FontWeight.Black,
+            color = Color.White,
+            maxLines = 1,
+        )
     }
 }
 

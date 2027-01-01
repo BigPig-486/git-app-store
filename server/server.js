@@ -506,6 +506,66 @@ async function resolveVersion(pkg, name) {
   return null;
 }
 
+/* ---------------- 商店应用真实图标 ----------------
+ * 从应用宝详情页取官方图标（pp.myapp.com），本地缓存 7 天，避免客户端直连被墙/混内容。
+ */
+const storeIconCache = new Map();
+async function resolveStoreIcon(pkgOrId) {
+  const pkg = String(pkgOrId || '').replace(/^store:/, '');
+  if (!pkg) return null;
+  const hit = storeIconCache.get(pkg);
+  if (hit && Date.now() - hit.ts < 7 * 24 * 3600 * 1000) return hit;
+  const page = 'https://sj.qq.com/appdetail/' + encodeURIComponent(pkg);
+  try {
+    const r = await fetch(page, {
+      headers: {
+        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'accept-language': 'zh-CN,zh;q=0.9'
+      },
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!r.ok) return null;
+    const html = await r.text();
+    const idx = html.indexOf('"pkg_name":"' + pkg + '"');
+    let iconUrl = '';
+    if (idx > 0) {
+      const before = html.slice(Math.max(0, idx - 2500), idx + 400);
+      const m = before.match(/"icon"\s*:\s*"(https?:\/\/pp\.myapp\.com\/ma_icon[^"]+)"/);
+      if (m) iconUrl = m[1];
+    }
+    if (!iconUrl) {
+      const m = html.match(/"icon"\s*:\s*"(https?:\/\/pp\.myapp\.com\/ma_icon[^"]+)"/);
+      if (m) iconUrl = m[1];
+    }
+    if (!iconUrl) return null;
+    const img = await fetch(iconUrl.replace(/^http:/, 'https:'), {
+      headers: { 'user-agent': 'Mozilla/5.0', referer: 'https://sj.qq.com/' },
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!img.ok) return null;
+    const type = img.headers.get('content-type') || 'image/png';
+    const buf = Buffer.from(await img.arrayBuffer());
+    if (!buf.length) return null;
+    const rec = { ts: Date.now(), buf, type };
+    storeIconCache.set(pkg, rec);
+    return rec;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function serveStoreIcon(res, id) {
+  const rec = await resolveStoreIcon(id);
+  if (!rec) return json(res, 404, { error: 'icon not found' });
+  res.writeHead(200, {
+    'content-type': rec.type,
+    'content-length': rec.buf.length,
+    'cache-control': 'public, max-age=604800, immutable',
+    'access-control-allow-origin': '*'
+  });
+  res.end(rec.buf);
+}
+
 const server = http.createServer(async (req, res) => {
   const urlObj = new URL(req.url, 'http://localhost');
   const p = urlObj.pathname;
@@ -745,6 +805,9 @@ const server = http.createServer(async (req, res) => {
 
       /* 安装包下载代理：返回附件流，浏览器 / 客户端都能显示进度 */
       if (p === '/api/dl') return serveDownload(res, q.get('u') || '', q.get('name') || '');
+
+      /* 商店应用图标：抓官方图标并本地缓存 */
+      if (p === '/api/store/icon') return serveStoreIcon(res, q.get('id') || '');
 
       /* 商店应用 APK 直链解析：抓官方下载页里的 .apk，直接下载而不经商店 */
       if (p === '/api/store/apk') {
