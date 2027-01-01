@@ -14,10 +14,20 @@ import rikka.shizuku.Shizuku
 object ShizukuHelper {
     const val REQ_CODE = 4210
 
-    fun available(): Boolean = try {
-        Shizuku.pingBinder()
-    } catch (e: Throwable) {
-        false
+    /**
+     * 启动稳定性排查期间关闭。
+     * Shizuku 依赖一个会先于 Application 初始化的 ContentProvider，
+     * 在部分 ROM 上初始化失败会直接闪退且抓不到堆栈，所以先摘掉，改用系统安装器。
+     */
+    const val ENABLED = false
+
+    fun available(): Boolean {
+        if (!ENABLED) return false
+        return try {
+            Shizuku.pingBinder()
+        } catch (e: Throwable) {
+            false
+        }
     }
 
     fun granted(): Boolean = try {

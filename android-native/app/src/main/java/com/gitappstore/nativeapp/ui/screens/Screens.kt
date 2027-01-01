@@ -427,6 +427,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         Text("Shizuku 静默安装", style = MaterialTheme.typography.titleMedium)
                         Text(
                             when {
+                                !ShizukuHelper.ENABLED -> "排查启动闪退期间暂时关闭，先在系统安装器里安装"
                                 !ShizukuHelper.shizukuInstalled() -> "未安装 Shizuku：装上后才能静默安装"
                                 !ShizukuHelper.available() -> "Shizuku 已安装但服务未运行，请先启动 Shizuku"
                                 !ShizukuHelper.granted() -> "Shizuku 已就绪，点下方按钮授权本应用"
@@ -507,7 +508,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             Column(Modifier.padding(14.dp)) {
                 Text("关于", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
-                Text("Git App-Store 1.3.1 · 原生安卓（Kotlin + Jetpack Compose）", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Git App-Store 1.3.2 · 原生安卓（Kotlin + Jetpack Compose）", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("开源协议 Apache-2.0", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

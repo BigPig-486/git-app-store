@@ -40,6 +40,25 @@
             android:taskAffinity="com.gitappstore.nativeapp.crash"
             android:theme="@style/Theme.GitAppStore" />
 
+        <!-- 自检页：独立进程 + 独立桌面入口，主界面闪退时仍可打开，用于现场取证 -->
+        <activity
+            android:name=".DiagActivity"
+            android:process=":diag"
+            android:exported="true"
+            android:label="Git App-Store 自检"
+            android:launchMode="singleInstance"
+            android:taskAffinity="com.gitappstore.nativeapp.diag"
+            android:theme="@style/Theme.GitAppStore">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Shizuku Provider 暂时移除：它会先于 Application 初始化，
+             在部分 ROM（小米/华为等）上初始化失败会直接闪退且抓不到堆栈。
+             静默安装改为默认关闭，等启动稳定后再以可选方式接回。 -->
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -50,13 +69,19 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- Shizuku：静默安装需要它作为 shell 身份的中转 -->
+        <!-- Shizuku 的 ShizukuProvider 已移除（见上方说明），静默安装功能暂时关闭 -->
+
+        <!-- EmojiCompat 初始化器也先摘掉：它同样在 Application 之前跑，
+             个别 ROM 的 emoji 字体配置异常会在这里直接闪退。
+             Compose 不依赖它，缺了只是没有 emoji 兼容渲染。 -->
         <provider
-            android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="${applicationId}.shizuku"
-            android:enabled="true"
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
             android:exported="false"
-            android:multiprocess="false"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                tools:node="remove" />
+        </provider>
     </application>
 </manifest>

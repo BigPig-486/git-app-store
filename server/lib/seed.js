@@ -114,11 +114,11 @@ function customApps(base) {
     {
       id: 'custom:git-app-store-android', type: 'custom', name: 'Git App-Store', developer: 'Git App-Store 团队',
       description: '本商店的安卓客户端：浏览 GitHub 开源应用、检测更新、评分评论、内置浏览器查看开源地址，支持图片与视频评论。',
-      category: '工具', color: '#7A5900', platform: ['android'], version: '1.3.1', packageName: 'com.gitappstore.nativeapp',
-      downloadUrl: '/downloads/GitAppStore-1.3.1.apk', size: 11139816, featured: true, license: 'Apache-2.0',
+      category: '工具', color: '#7A5900', platform: ['android'], version: '1.3.2', packageName: 'com.gitappstore.nativeapp',
+      downloadUrl: '/downloads/GitAppStore-1.3.2.apk', size: 11143112, featured: true, license: 'Apache-2.0',
       icon: '/icon.svg', shots: ['/shots/mobile-home.png', '/shots/mobile-detail.png', '/shots/mobile-settings.png'],
       sourceUrl: 'https://github.com/BigPig-486/git-app-store',
-      changelog: '1.3.1：新增崩溃捕获与崩溃日志页（独立进程，闪退时直接显示真实堆栈），修复真机启动异常排查链路。'
+      changelog: '1.3.2：移除启动前初始化的 Shizuku/Emoji 组件（真机闪退主嫌疑），新增独立进程自检页与桌面自检入口，静默安装暂停。'
     },
     {
       id: 'custom:git-app-store-windows', type: 'custom', name: 'Git App-Store 电脑版', developer: 'Git App-Store 团队',
