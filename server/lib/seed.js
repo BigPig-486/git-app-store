@@ -122,12 +122,12 @@ function customApps(base) {
     },
     {
       id: 'custom:git-app-store-windows', type: 'custom', name: 'Git App-Store 电脑版', developer: 'Git App-Store 团队',
-      description: 'Windows 原生桌面客户端（WPF/.NET 8）：无边框自绘窗口、矢量按钮、页面转场动画、内置浏览器，功能与手机端、网页端一致。',
-      category: '工具', color: '#7A5900', platform: ['windows'], version: '1.2.0',
-      downloadUrl: '/downloads/GitAppStore-1.2.0-Setup.exe', size: 60509446, featured: true, license: 'Apache-2.0',
+      description: 'Windows 原生桌面客户端（WPF/.NET 8）：无边框自绘窗口、矢量按钮、页面转场动画、内置浏览器，功能与手机端、网页端一致。单文件安装包，双击装好直接打开。',
+      category: '工具', color: '#7A5900', platform: ['windows'], version: '1.3.0',
+      downloadUrl: '/downloads/GitAppStore-1.3.0-Setup.exe', size: 61389089, featured: true, license: 'Apache-2.0',
       icon: '/icon.svg', shots: ['/shots/desktop-home.png', '/shots/mobile-home.png'],
       sourceUrl: 'https://github.com/BigPig-486/git-app-store',
-      changelog: '1.2.0：原生 WPF 重写、矢量图标按钮、页面打开/返回转场动画、去焦点虚线框、内置浏览器电脑版。'
+      changelog: '1.3.0：字号可调、应用图标统一、真实检测更新（含微信/抖音等已装软件）、列表页直接下载带进度、成人内容年龄验证、个人简介与头像、静默安装白名单、单文件安装包。'
     }
   ];
 }
