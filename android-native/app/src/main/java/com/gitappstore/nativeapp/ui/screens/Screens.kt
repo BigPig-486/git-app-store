@@ -1,5 +1,8 @@
 package com.gitappstore.nativeapp.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,17 +23,21 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -40,22 +47,32 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.gitappstore.nativeapp.data.Api
 import com.gitappstore.nativeapp.data.AppItem
+import com.gitappstore.nativeapp.data.InstalledApp
+import com.gitappstore.nativeapp.data.InstalledApps
 import com.gitappstore.nativeapp.data.Store
 import com.gitappstore.nativeapp.ui.AppRow
+import com.gitappstore.nativeapp.ui.Dim
 import com.gitappstore.nativeapp.ui.EmptyState
 import com.gitappstore.nativeapp.ui.RoundedFull
 import com.gitappstore.nativeapp.ui.RoundedXL
 import com.gitappstore.nativeapp.ui.SectionHeader
+import com.gitappstore.nativeapp.ui.ShizukuHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -87,7 +104,7 @@ fun SearchScreen(onOpen: (AppItem) -> Unit) {
         )
         Spacer(Modifier.height(10.dp))
         LazyColumn {
-            if (loading) items(4) { com.gitappstore.nativeapp.ui.Dim(height = 84) }
+            if (loading) items(4) { Dim(height = 96) }
             else if (searched && list.isEmpty()) item { EmptyState("没有找到相关应用") }
             else if (!searched) item { EmptyState("输入关键词开始搜索") }
             items(list) { app -> AppRow(app) { onOpen(app) } }
@@ -110,84 +127,251 @@ fun FavoritesScreen(onOpen: (AppItem) -> Unit) {
 }
 
 @Composable
-fun MineScreen(onOpen: (AppItem) -> Unit, onSettings: () -> Unit) {
+fun MineScreen(
+    onOpen: (AppItem) -> Unit,
+    onSettings: () -> Unit,
+    onOpenUpdates: () -> Unit,
+) {
     var showAuth by remember { mutableStateOf(false) }
-    var updating by remember { mutableStateOf(false) }
-    var updateMsg by remember { mutableStateOf("") }
+    var showEdit by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var msg by remember { mutableStateOf("") }
+
+    // 登录后同步服务端资料（昵称 / 简介 / 头像）
+    LaunchedEffect(Store.token) {
+        if (Store.loggedIn) {
+            runCatching { Api.me() }.onSuccess { o ->
+                val u = o.optJSONObject("user") ?: o
+                Store.setProfile(u.optString("name"), u.optString("bio"), Api.abs(u.optString("avatar")))
+            }
+        }
+    }
 
     if (showAuth) AuthDialog(onDismiss = { showAuth = false })
+    if (showEdit) EditProfileDialog(onDismiss = { showEdit = false }, onSaved = { msg = "资料已更新" })
 
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
         Spacer(Modifier.height(14.dp))
-        Surface(shape = RoundedFull, color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(58.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        (Store.email ?: "?").take(1).uppercase(),
-                        color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 22.sp,
-                    )
+        Surface(shape = RoundedFull, color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AvatarCircle(size = 62)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (Store.loggedIn) Store.displayName else "未登录",
+                            style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            Store.bio.ifBlank {
+                                if (Store.loggedIn) (Store.email ?: "") else "登录后可评分评论、同步收藏与头像"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (!Store.loggedIn) {
+                        Button(onClick = { showAuth = true }, shape = RoundedCornerShape(50)) { Text("登录") }
+                    } else {
+                        IconButton(onClick = { showEdit = true }) { Icon(Icons.Filled.Edit, "编辑资料") }
+                    }
                 }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(if (Store.loggedIn) (Store.email ?: "") else "未登录", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        if (Store.loggedIn) "已登录 · 可发表评分评论" else "登录后可评分评论、同步收藏",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (!Store.loggedIn) {
-                    Button(onClick = { showAuth = true }, shape = RoundedCornerShape(50)) { Text("登录") }
-                } else {
-                    IconButton(onClick = { Store.signOut() }) { Icon(Icons.Filled.Logout, "退出") }
+                if (Store.loggedIn) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        MiniStat(Store.favorites.size.toString(), "收藏")
+                        MiniStat("—", "评论")
+                        MiniStat(if (Store.shizukuEnabled) "开" else "关", "静默安装")
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { showEdit = true }, shape = RoundedCornerShape(50)) { Text("编辑资料") }
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    runCatching {
+                                        Api.updateProfile(avatar = "")
+                                        Store.applyAvatar("")
+                                    }
+                                }
+                            },
+                            shape = RoundedCornerShape(50),
+                        ) { Text("清除头像") }
+                        IconButton(onClick = { Store.signOut() }) { Icon(Icons.Filled.Logout, "退出") }
+                    }
                 }
             }
+        }
+        if (msg.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(msg, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         }
         Spacer(Modifier.height(12.dp))
         Surface(shape = RoundedXL, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(6.dp)) {
-                MineRow("检查应用更新", "检测已装版本并比对最新 Release", Icons.Filled.SystemUpdate) {
-                    updating = true
-                    updateMsg = ""
-                }
-                MineRow("设置", "主题、账号与关于", Icons.Filled.Settings) { onSettings() }
+                MineRow("检查应用更新", "比对已装应用（含微信、抖音）与最新版本", Icons.Filled.SystemUpdate) { onOpenUpdates() }
+                HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                MineRow("设置", "主题、字号、Shizuku 静默安装与关于", Icons.Filled.Settings) { onSettings() }
             }
         }
-        if (updateMsg.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(updateMsg, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(14.dp))
+        Surface(shape = RoundedXL, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp)) {
+                Text("我的评论", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "已登录后发表的评论会显示在这里，可在应用详情页查看审核状态。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-        Spacer(Modifier.height(20.dp))
-        Text("Git App-Store · 原生安卓版", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(18.dp))
+        Text("Git App-Store · 原生安卓版 1.3.0", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+@Composable
+private fun MiniStat(value: String, label: String) {
+    Column {
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** 头像：有图就显示图，没图用昵称首字。 */
+@Composable
+fun AvatarCircle(size: Int = 56) {
+    Box(
+        Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.5f).dp)).background(MaterialTheme.colorScheme.primary),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (Store.avatar.isNotBlank()) {
+            AsyncImage(
+                model = Store.avatar, contentDescription = "头像", contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text(
+                Store.displayName.take(1).uppercase(),
+                color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = (size * 0.38f).sp,
+            )
+        }
+    }
+}
+
+/** 编辑资料：昵称 + 简介 + 头像上传（相册选图 → 上传服务端 → 三端同步）。 */
+@Composable
+fun EditProfileDialog(onDismiss: () -> Unit, onSaved: () -> Unit) {
+    var name by remember { mutableStateOf(Store.nickname) }
+    var bio by remember { mutableStateOf(Store.bio) }
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        scope.launch {
+            runCatching {
+                val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IllegalStateException("读取图片失败")
+                val mime = ctx.contentResolver.getType(uri) ?: "image/png"
+                val ext = when {
+                    mime.contains("jpeg") -> "jpg"
+                    mime.contains("webp") -> "webp"
+                    else -> "png"
+                }
+                val url = Api.uploadMedia(bytes, "avatar.$ext", mime)
+                Api.updateProfile(avatar = url)
+                Store.applyAvatar(Api.abs(url))
+            }.onSuccess { msg = "头像已上传" }.onFailure { msg = it.message ?: "上传失败" }
+            busy = false
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("编辑资料") },
+        text = {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AvatarCircle(56)
+                    Spacer(Modifier.width(12.dp))
+                    OutlinedButton(onClick = { picker.launch("image/*") }, shape = RoundedCornerShape(50), enabled = !busy) {
+                        Text("上传头像")
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it.take(24) },
+                    label = { Text("昵称") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = bio, onValueChange = { bio = it.take(200) },
+                    label = { Text("个人简介") }, modifier = Modifier.fillMaxWidth(), maxLines = 3,
+                )
+                if (msg.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(msg, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !busy,
+                onClick = {
+                    busy = true
+                    scope.launch {
+                        runCatching { Api.updateProfile(name = name.trim(), bio = bio.trim()) }
+                            .onSuccess {
+                                Store.setProfile(name.trim(), bio.trim(), Store.avatar)
+                                onSaved(); onDismiss()
+                            }
+                            .onFailure { msg = it.message ?: "保存失败" }
+                        busy = false
+                    }
+                },
+                shape = RoundedCornerShape(50),
+            ) { Text("保存") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        shape = RoundedFull,
+    )
 }
 
 @Composable
 private fun MineRow(title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 12.dp, vertical = 13.dp),
+        Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(sub, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(sub, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
         }
-        Text("›", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
+    var showShizukuPicker by remember { mutableStateOf(false) }
+    var shizukuRefresh by remember { mutableStateOf(0) }
+    val ctx = LocalContext.current
+    val installed = remember(shizukuRefresh) { if (ShizukuHelper.shizukuInstalled()) ShizukuHelper.versionName() else "" }
+
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
             Text("设置", style = MaterialTheme.typography.titleLarge)
         }
+
         Surface(shape = RoundedXL, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.DarkMode, null, tint = MaterialTheme.colorScheme.primary)
@@ -199,16 +383,150 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Switch(checked = Store.dark, onCheckedChange = { Store.applyDark(it) })
             }
         }
+
+        Spacer(Modifier.height(10.dp))
+        Surface(shape = RoundedXL, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.TextFields, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Text("字号", style = MaterialTheme.typography.titleMedium)
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0.9f to "小", 1f to "标准", 1.12f to "大", 1.25f to "特大").forEach { (v, label) ->
+                        val on = kotlin.math.abs(Store.fontScale - v) < 0.01f
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.clickable { Store.applyFontScale(v) },
+                        ) {
+                            Text(
+                                label, Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "应用内独立字号，不受系统字体放大影响，避免文字挤压错位。",
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Surface(shape = RoundedXL, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Shizuku 静默安装", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            when {
+                                !ShizukuHelper.shizukuInstalled() -> "未安装 Shizuku：装上后才能静默安装"
+                                !ShizukuHelper.available() -> "Shizuku 已安装但服务未运行，请先启动 Shizuku"
+                                !ShizukuHelper.granted() -> "Shizuku 已就绪，点下方按钮授权本应用"
+                                else -> "Shizuku 已授权 v${installed.ifBlank { "?" }}"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = Store.shizukuEnabled, onCheckedChange = { Store.applyShizuku(it) })
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!ShizukuHelper.shizukuInstalled()) {
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    ctx.startActivity(
+                                        android.content.Intent(
+                                            android.content.Intent.ACTION_VIEW,
+                                            Uri.parse("https://shizuku.rikka.app/download/"),
+                                        )
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(50),
+                        ) { Text("下载 Shizuku") }
+                    } else if (!ShizukuHelper.granted()) {
+                        OutlinedButton(
+                            onClick = {
+                                ShizukuHelper.requestPermission()
+                                shizukuRefresh++
+                            },
+                            shape = RoundedCornerShape(50),
+                        ) { Text("授权") }
+                    }
+                    OutlinedButton(onClick = { showShizukuPicker = true }, shape = RoundedCornerShape(50)) {
+                        Text("允许静默安装的应用（${Store.shizukuAllowed.size}）")
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "需要在 Shizuku 里手动勾选本应用授权，再在这里勾选允许静默安装的应用。",
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
         Spacer(Modifier.height(10.dp))
         Surface(shape = RoundedXL, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp)) {
                 Text("关于", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
-                Text("Git App-Store 1.2.0 · 原生安卓（Kotlin + Jetpack Compose）", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Git App-Store 1.3.0 · 原生安卓（Kotlin + Jetpack Compose）", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("开源协议 Apache-2.0", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
+
+    if (showShizukuPicker) {
+        ShizukuAppPicker(onDismiss = { showShizukuPicker = false })
+    }
+}
+
+/** 手动勾选允许静默安装的应用（用户明确要求“需要 shizuku 手动勾选应用”）。 */
+@Composable
+private fun ShizukuAppPicker(onDismiss: () -> Unit) {
+    var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
+    var q by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { apps = InstalledApps.all() }
+
+    val filtered = apps.filter { q.isBlank() || it.label.contains(q, true) || it.packageName.contains(q, true) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("允许静默安装的应用") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = q, onValueChange = { q = it }, label = { Text("搜索应用") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(Modifier.height(340.dp)) {
+                    items(filtered.take(200)) { app ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = Store.isShizukuAllowed(app.packageName),
+                                onCheckedChange = { Store.allowShizuku(app.packageName, it) },
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(app.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                                Text(app.packageName, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("完成") } },
+        shape = RoundedFull,
+    )
 }
 
 @Composable
@@ -220,7 +538,7 @@ fun AuthDialog(onDismiss: () -> Unit) {
     var countdown by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(countdown) {
         if (countdown > 0) { delay(1000); countdown -= 1 }
@@ -251,7 +569,7 @@ fun AuthDialog(onDismiss: () -> Unit) {
                                 busy = true
                                 scope.launch {
                                     runCatching { Api.sendCode(email, if (mode == "register") "register" else "reset") }
-                                        .onSuccess { countdown = 60; msg = "验证码已发送，请查收邮件（标题 Your verification code）" }
+                                        .onSuccess { countdown = 60; msg = "验证码已发送，请查收邮件" }
                                         .onFailure { msg = it.message ?: "发送失败" }
                                     busy = false
                                 }
@@ -286,7 +604,9 @@ fun AuthDialog(onDismiss: () -> Unit) {
                                 val o = Api.register(email, code, pwd)
                                 Store.signIn(o.optString("token"), o.optString("email", email), o.optString("name"))
                             }
-                        }.onSuccess { onDismiss() }.onFailure { msg = it.message ?: "操作失败" }
+                        }.onSuccess {
+                            onDismiss()
+                        }.onFailure { msg = it.message ?: "操作失败" }
                         busy = false
                     }
                 },

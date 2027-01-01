@@ -79,6 +79,7 @@ sealed interface Route {
     data class Detail(val id: String) : Route
     data class Browser(val url: String, val title: String) : Route
     data object Settings : Route
+    data object Updates : Route
 }
 
 @Composable
@@ -147,6 +148,7 @@ fun AppRoot() {
                                 else -> MineScreen(
                                     onOpen = { app -> route = Route.Detail(app.id) },
                                     onSettings = { route = Route.Settings },
+                                    onOpenUpdates = { route = Route.Updates },
                                 )
                             }
                         }
@@ -158,6 +160,7 @@ fun AppRoot() {
                     )
                     is Route.Browser -> BrowserScreen(url = r.url, title = r.title, onBack = { route = Route.Root })
                     is Route.Settings -> SettingsScreen(onBack = { route = Route.Root })
+                    is Route.Updates -> com.gitappstore.nativeapp.ui.screens.UpdateScreen(onBack = { route = Route.Root })
                 }
             }
         }

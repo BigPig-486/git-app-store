@@ -1,6 +1,5 @@
 package com.gitappstore.nativeapp.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -8,9 +7,12 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gitappstore.nativeapp.data.Store
@@ -83,24 +85,42 @@ private val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(34.dp),
 )
 
-private val AppTypography = Typography(
-    displaySmall = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
-    headlineMedium = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
-    headlineSmall = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
-    titleLarge = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.SemiBold),
-    titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-    bodyLarge = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
-    bodyMedium = TextStyle(fontSize = 13.5.sp, lineHeight = 19.sp),
-    labelLarge = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-    labelMedium = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-)
-
-@Composable
-fun GitTheme(dark: Boolean = Store.dark || isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (dark) Dark else Light,
-        shapes = AppShapes,
-        typography = AppTypography,
-        content = content,
+/** 所有字号都按 Store.fontScale 缩放，行高同步缩放，避免文字错位/溢出。 */
+private fun typography(scale: Float): Typography {
+    fun s(v: Float) = (v * scale).sp
+    fun l(v: Float) = (v * scale * 1.45f).sp
+    return Typography(
+        displaySmall = TextStyle(fontSize = s(30f), lineHeight = l(30f), fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
+        displayMedium = TextStyle(fontSize = s(34f), lineHeight = l(34f), fontWeight = FontWeight.Bold),
+        headlineMedium = TextStyle(fontSize = s(23f), lineHeight = l(23f), fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
+        headlineSmall = TextStyle(fontSize = s(20f), lineHeight = l(20f), fontWeight = FontWeight.SemiBold),
+        titleLarge = TextStyle(fontSize = s(17f), lineHeight = l(17f), fontWeight = FontWeight.SemiBold),
+        titleMedium = TextStyle(fontSize = s(15f), lineHeight = l(15f), fontWeight = FontWeight.SemiBold),
+        titleSmall = TextStyle(fontSize = s(13f), lineHeight = l(13f), fontWeight = FontWeight.SemiBold),
+        bodyLarge = TextStyle(fontSize = s(14f), lineHeight = l(14f)),
+        bodyMedium = TextStyle(fontSize = s(12.8f), lineHeight = l(12.8f)),
+        bodySmall = TextStyle(fontSize = s(11.5f), lineHeight = l(11.5f)),
+        labelLarge = TextStyle(fontSize = s(13f), lineHeight = l(13f), fontWeight = FontWeight.SemiBold),
+        labelMedium = TextStyle(fontSize = s(11.5f), lineHeight = l(11.5f), fontWeight = FontWeight.Medium),
+        labelSmall = TextStyle(fontSize = s(10.5f), lineHeight = l(10.5f), fontWeight = FontWeight.Medium),
     )
+}
+
+/**
+ * 主题：固定自身字号缩放，忽略系统字体放大，保证三端排版一致且不出现文字挤压。
+ * 需要的用户可以在「设置 → 字号」里选择更大字号。
+ */
+@Composable
+fun GitTheme(dark: Boolean = Store.dark, content: @Composable () -> Unit) {
+    val base = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density = base.density, fontScale = 1f),
+    ) {
+        MaterialTheme(
+            colorScheme = if (dark) Dark else Light,
+            shapes = AppShapes,
+            typography = typography(Store.fontScale.coerceIn(0.85f, 1.35f)),
+            content = content,
+        )
+    }
 }

@@ -6,7 +6,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import org.json.JSONTokener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URLEncoder
@@ -15,13 +14,14 @@ object Api {
     // 服务端基址（不在界面任何位置展示）
     const val BASE = "https://your-server.example.com"
     private val JSON = "application/json; charset=utf-8".toMediaType()
+    private const val UA = "GitAppStore-Android/1.3"
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
     private fun get(path: String): String {
         val req = Request.Builder()
             .url(if (path.startsWith("http")) path else BASE + path)
-            .header("User-Agent", "GitAppStore-Android/1.2")
+            .header("User-Agent", UA)
             .apply { Store.token?.let { header("Authorization", "Bearer $it") } }
             .build()
         App.http.newCall(req).execute().use { r ->
@@ -31,29 +31,35 @@ object Api {
         }
     }
 
-    private fun post(path: String, json: JSONObject): JSONObject {
+    private fun post(path: String, json: JSONObject): JSONObject = postRaw(path, json.toString())
+
+    private fun postRaw(path: String, body: String): JSONObject {
         val req = Request.Builder()
             .url(BASE + path)
-            .header("User-Agent", "GitAppStore-Android/1.2")
+            .header("User-Agent", UA)
             .apply { Store.token?.let { header("Authorization", "Bearer $it") } }
-            .post(json.toString().toRequestBody(JSON))
+            .post(body.toRequestBody(JSON))
             .build()
         App.http.newCall(req).execute().use { r ->
-            val body = r.body?.string() ?: "{}"
-            val obj = runCatching { JSONObject(body) }.getOrElse { JSONObject() }
-            if (!r.isSuccessful) throw ApiException(r.code, obj.optString("error").ifBlank { obj.optString("message").ifBlank { "请求失败(${r.code})" } })
+            val txt = r.body?.string() ?: "{}"
+            val obj = runCatching { JSONObject(txt) }.getOrElse { JSONObject() }
+            if (!r.isSuccessful) throw ApiException(
+                r.code,
+                obj.optString("error").ifBlank { obj.optString("message").ifBlank { "请求失败(${r.code})" } }
+            )
             return obj
         }
     }
 
-    suspend fun list(tab: String = "featured", q: String = "", category: String = "", page: Int = 1, size: Int = 20): Paged = withContext(Dispatchers.IO) {
-        var url = "/api/apps?tab=$tab&page=$page&size=$size"
-        if (q.isNotBlank()) url += "&q=${enc(q)}"
-        if (category.isNotBlank() && category != "全部") url += "&category=${enc(category)}"
-        val root = JSONObject(get(url))
-        val arr = root.optJSONArray("items") ?: JSONArray()
-        Paged(parseApps(arr), root.optInt("total", arr.length()), root.optInt("page", page), root.optInt("size", size))
-    }
+    suspend fun list(tab: String = "featured", q: String = "", category: String = "", page: Int = 1, size: Int = 20): Paged =
+        withContext(Dispatchers.IO) {
+            var url = "/api/apps?tab=$tab&page=$page&size=$size"
+            if (q.isNotBlank()) url += "&q=${enc(q)}"
+            if (category.isNotBlank() && category != "全部") url += "&category=${enc(category)}"
+            val root = JSONObject(get(url))
+            val arr = root.optJSONArray("items") ?: JSONArray()
+            Paged(parseApps(arr), root.optInt("total", arr.length()), root.optInt("page", page), root.optInt("size", size))
+        }
 
     suspend fun detail(id: String): AppItem = withContext(Dispatchers.IO) {
         val root = JSONObject(get("/api/apps/${enc(id)}"))
@@ -70,6 +76,10 @@ object Api {
     suspend fun meta(): Meta = withContext(Dispatchers.IO) {
         val o = JSONObject(get("/api/meta"))
         Meta(o.optInt("users"), o.optInt("reviews"), o.optInt("apps"), o.optString("version"))
+    }
+
+    suspend fun me(): JSONObject = withContext(Dispatchers.IO) {
+        JSONObject(get("/api/me"))
     }
 
     suspend fun sendCode(email: String, purpose: String = "register"): String = withContext(Dispatchers.IO) {
@@ -89,19 +99,67 @@ object Api {
         post("/api/auth/reset", JSONObject().put("email", email).put("code", code).put("password", password))
     }
 
-    suspend fun postReview(appId: String, rating: Int, content: String, media: List<String>): JSONObject = withContext(Dispatchers.IO) {
-        post("/api/reviews", JSONObject().put("appId", appId).put("rating", rating).put("content", content).put("media", JSONArray(media)))
+    /** 更新个人资料（昵称 / 简介 / 头像地址） */
+    suspend fun updateProfile(name: String? = null, bio: String? = null, avatar: String? = null): JSONObject =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject()
+            if (name != null) body.put("name", name)
+            if (bio != null) body.put("bio", bio)
+            if (avatar != null) body.put("avatar", avatar)
+            post("/api/me", body)
+        }
+
+    suspend fun postReview(appId: String, rating: Int, content: String, media: List<String>): JSONObject =
+        withContext(Dispatchers.IO) {
+            post("/api/reviews", JSONObject().put("appId", appId).put("rating", rating).put("content", content).put("media", JSONArray(media)))
+        }
+
+    /** 已装应用更新检测：GET /api/updates?items=[...]（gh: / custom: / store: 三种 id） */
+    suspend fun checkUpdates(items: JSONArray): JSONArray = withContext(Dispatchers.IO) {
+        val o = JSONObject(get("/api/updates?items=${enc(items.toString())}"))
+        o.optJSONArray("updates") ?: o.optJSONArray("items") ?: JSONArray()
     }
 
-    suspend fun checkUpdates(items: JSONArray): JSONArray = withContext(Dispatchers.IO) {
-        val o = post("/api/updates", JSONObject().put("items", items))
-        o.optJSONArray("items") ?: o.optJSONArray("results") ?: JSONArray()
+    /** 商店应用版本批量检测（应用宝数据源），返回 {packageName -> version} */
+    suspend fun storeVersions(items: List<Pair<String, String>>): Map<String, String> = withContext(Dispatchers.IO) {
+        if (items.isEmpty()) return@withContext emptyMap()
+        val arr = JSONArray()
+        items.forEach { (pkg, name) -> arr.put(JSONObject().put("packageName", pkg).put("name", name)) }
+        val out = mutableMapOf<String, String>()
+        var i = 0
+        while (i < arr.length()) {
+            val chunk = JSONArray()
+            var j = i
+            while (j < arr.length() && j < i + 20) { chunk.put(arr.get(j)); j++ }
+            i = j
+            runCatching {
+                val o = post("/api/store/versions", JSONObject().put("items", chunk))
+                val res = o.optJSONArray("items") ?: JSONArray()
+                (0 until res.length()).forEach { k ->
+                    val r = res.getJSONObject(k)
+                    val pkg = r.optString("packageName")
+                    val ver = r.optString("version")
+                    if (pkg.isNotBlank() && ver.isNotBlank()) out[pkg] = ver
+                }
+            }
+        }
+        out
+    }
+
+    /** 商店应用 APK 直链解析结果 */
+    suspend fun storeApk(id: String): List<String> = withContext(Dispatchers.IO) {
+        val o = JSONObject(get("/api/store/apk?id=${enc(id)}"))
+        val links = o.optJSONArray("links") ?: JSONArray()
+        (0 until links.length()).mapNotNull { i ->
+            val it = links.optJSONObject(i) ?: return@mapNotNull null
+            it.optString("url").ifBlank { null }
+        }
     }
 
     suspend fun uploadMedia(bytes: ByteArray, name: String, mime: String): String = withContext(Dispatchers.IO) {
         val req = Request.Builder()
-            .url(BASE + "/api/media")
-            .header("User-Agent", "GitAppStore-Android/1.2")
+            .url(BASE + "/api/media?name=" + enc(name))
+            .header("User-Agent", UA)
             .apply { Store.token?.let { header("Authorization", "Bearer $it") } }
             .post(bytes.toRequestBody(mime.toMediaType()))
             .build()
@@ -116,6 +174,7 @@ object Api {
     fun abs(url: String): String = when {
         url.isBlank() -> ""
         url.startsWith("http") -> url
+        url.startsWith("data:") -> url
         else -> BASE + url
     }
 
@@ -142,8 +201,9 @@ object Api {
             description = o.optString("description"), category = o.optString("category"),
             version = o.optString("version"), size = o.optLong("size"),
             downloadUrl = abs(o.optString("downloadUrl")), icon = abs(o.optString("icon")),
-            shots = shots, releases = releases, stars = o.optInt("stars"),
-            license = license, sourceUrl = o.optString("sourceUrl"), packageName = o.optString("packageName"),
+            color = o.optString("color"), shots = shots, releases = releases, stars = o.optInt("stars"),
+            license = license, sourceUrl = o.optString("sourceUrl"), storeUrl = o.optString("storeUrl"),
+            packageName = o.optString("packageName"),
             platform = platform, type = o.optString("type"), featured = o.optBoolean("featured"),
             pin = o.optBoolean("pin"), tags = tags, changelog = o.optString("changelog"),
             updatedAt = o.optString("updatedAt"),
@@ -152,6 +212,7 @@ object Api {
                 ratingObj?.optInt("count", 0) ?: 0,
             ),
             openSource = license.isNotBlank() || o.optString("sourceUrl").contains("github.com"),
+            adult = o.optBoolean("adult"),
         )
     }
 

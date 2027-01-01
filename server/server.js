@@ -75,7 +75,10 @@ function userByToken(req) {
 }
 function publicUser(u) {
   if (!u) return null;
-  return { id: u.id, email: u.email, name: u.name, role: u.role, admin: dbm.isAdmin(u), createdAt: u.createdAt, banned: !!u.banned };
+  return {
+    id: u.id, email: u.email, name: u.name, bio: u.bio || '', avatar: u.avatar || '',
+    role: u.role, admin: dbm.isAdmin(u), createdAt: u.createdAt, banned: !!u.banned
+  };
 }
 /* 验证码覆盖（调试）：开启后除真实邮件验证码外，还接受 settings.devCode.code */
 function devCodePublic() {
@@ -116,9 +119,17 @@ async function allApps() {
   const ghApps = await gh.allApps().catch(() => []);
   return ghApps.concat(STORE_APPS, customApps(BASE), db.catalog);
 }
+/* 成人内容判定：GitHub 仓库 topics/tags、或目录里手工标记的 adult */
+const ADULT_RE = /(^|[\s,;:_-])(nsfw|adult|18\+|hentai|porn|porno|xxx|erotic|sex|sexy|r18)([\s,;:_-]|$)/i;
+function isAdult(app) {
+  if (!app) return false;
+  if (app.adult === true) return true;
+  const tags = [].concat(app.tags || [], app.topics || []);
+  return tags.some((t) => ADULT_RE.test(String(t || '')));
+}
 function decorate(app) {
   const r = ratingOf(app.id);
-  return Object.assign({}, app, { rating: r, reviews: r.count, downloads: app.downloads || 0 });
+  return Object.assign({}, app, { rating: r, reviews: r.count, downloads: app.downloads || 0, adult: isAdult(app) });
 }
 
 function filterSort(list, q) {
@@ -159,7 +170,8 @@ const slim = (a) => ({
   stars: a.stars, forks: a.forks, language: a.language, license: a.license,
   featured: !!a.featured, updatedAt: a.updatedAt, rating: a.rating, reviews: a.reviews,
   tags: (a.tags || []).slice(0, 6), sourceUrl: a.sourceUrl || '', storeUrl: a.storeUrl || '', shots: a.shots || [],
-  license: a.license || '', downloadUrl: a.downloadUrl || '', size: a.size || 0, releases: (a.releases || []).slice(0, 8)
+  license: a.license || '', downloadUrl: a.downloadUrl || '', size: a.size || 0, releases: (a.releases || []).slice(0, 8),
+  adult: !!a.adult
 });
 
 /* ---------------- 内置浏览器代理 ---------------- */
@@ -380,12 +392,14 @@ function storeAppOf(id) {
 }
 async function resolveStoreApk(id) {
   const app = storeAppOf(id);
-  if (!app || !(app.apkPages || []).length) return [];
+  const pagesAll = ((app && app.apkPages) || []).concat((app && app.versionPages) || []);
+  const pages = pagesAll.filter((x, i) => pagesAll.indexOf(x) === i);
+  if (!app || !pages.length) return [];
   const cache = (db.settings.storeApk = db.settings.storeApk || {});
   const hit = cache[id];
   if (hit && Date.now() - hit.ts < 12 * 3600 * 1000 && (hit.links || []).length) return hit.links;
   const found = [];
-  for (const page of app.apkPages) {
+  for (const page of pages) {
     try {
       const r = await fetch(page, {
         headers: {
@@ -410,6 +424,86 @@ async function resolveStoreApk(id) {
   cache[id] = { ts: Date.now(), links: found };
   dbm.save();
   return found;
+}
+
+/* ---------------- 普通应用版本检测（微信、抖音等 1000+ 应用） ----------------
+ * 数据源：应用宝详情页（结构稳定，含 version_name / apk_url / developer / update_time）
+ * 结果按 packageName 缓存 24h，失败缓存 30 分钟。
+ */
+const VER_TTL = 24 * 3600 * 1000;
+const VER_FAIL_TTL = 30 * 60 * 1000;
+const verCache = new Map();
+
+function pickRe(html, res, label) {
+  for (const r of res) {
+    const m = html.match(r);
+    if (m && m[1]) {
+      const v = String(m[1]).replace(/\\+$/, '').trim();
+      if (v && v.toLowerCase() !== label) return v;
+    }
+  }
+  return '';
+}
+
+async function resolveVersion(pkg, name) {
+  if (!pkg) return null;
+  const hit = verCache.get(pkg);
+  if (hit && Date.now() - hit.ts < (hit.ok ? VER_TTL : VER_FAIL_TTL)) return hit.ok ? hit.data : null;
+
+  const pages = [
+    'https://sj.qq.com/appdetail/' + encodeURIComponent(pkg),
+    'https://sj.qq.com/myapp/detail.htm?apkName=' + encodeURIComponent(pkg)
+  ];
+  for (const page of pages) {
+    try {
+      const r = await fetch(page, {
+        headers: {
+          'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          'accept-language': 'zh-CN,zh;q=0.9'
+        },
+        signal: AbortSignal.timeout(12000)
+      });
+      if (!r.ok) continue;
+      const html = await r.text();
+      /* 页面里混着推荐位很多应用，必须锚定本包的 pkg_name 再取字段，避免串号 */
+      let idx = html.indexOf('"pkg_name":"' + pkg + '"');
+      if (idx < 0) idx = html.indexOf('"packageName":"' + pkg + '"');
+      if (idx < 0) idx = html.indexOf('detail_pkgname=' + pkg);
+      if (idx < 0) continue;
+      const seg = html.slice(Math.max(0, idx - 400), idx + 2200);
+      const pick = (res) => {
+        for (const re of res) {
+          const m = seg.match(re);
+          if (m && m[1] && m[1].trim()) return m[1].trim();
+        }
+        return '';
+      };
+      const ts = pick([/"update_time"\s*:\s*"?(\d{10})/]);
+      const data = {
+        packageName: pkg,
+        name: pick([/"app_name"\s*:\s*"([^"]+)"/]) || name || '',
+        version: pick([
+          /"version_name"\s*:\s*"([^"]+)"/,
+          /"versionName"\s*:\s*"([^"]+)"/,
+          /"version"\s*:\s*"([0-9][0-9.]*)"/
+        ]),
+        size: Number(pick([/"apk_size"\s*:\s*"?(\d+)/, /"app_size"\s*:\s*"?(\d+)/]) || 0),
+        developer: pick([/"developer"\s*:\s*"([^"]+)"/, /"operator"\s*:\s*"([^"]+)"/]),
+        updatedAt: ts ? new Date(Number(ts) * 1000).toISOString() : '',
+        apkUrl: pick([/"apk_url"\s*:\s*"(https?:[^"]+\.apk[^"]*)"/]),
+        storeUrl: page,
+        source: 'sj.qq.com'
+      };
+      if (data.version) {
+        verCache.set(pkg, { ts: Date.now(), ok: true, data });
+        return data;
+      }
+      verCache.set(pkg, { ts: Date.now(), ok: false });
+    } catch (e) {
+      verCache.set(pkg, { ts: Date.now(), ok: false });
+    }
+  }
+  return null;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -526,6 +620,24 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { user: publicUser(me) });
       }
 
+      if (p === '/api/me' && req.method === 'POST') {
+        const me = userByToken(req);
+        if (!me) return json(res, 401, { error: '未登录 / Not signed in' });
+        const b = await readJson(req);
+        if (typeof b.name === 'string') {
+          const name = b.name.trim().slice(0, 24);
+          if (name) me.name = name;
+        }
+        if (typeof b.bio === 'string') me.bio = b.bio.trim().slice(0, 200);
+        if (typeof b.avatar === 'string') {
+          const url = b.avatar.trim().slice(0, 300);
+          if (!url || /^\/files\/[\w.\-]+$/.test(url) || /^https?:\/\//.test(url)) me.avatar = url;
+        }
+        me.updatedAt = new Date().toISOString();
+        dbm.save();
+        return json(res, 200, { ok: true, user: publicUser(me) });
+      }
+
       if (p === '/api/auth/logout' && req.method === 'POST') {
         const h = req.headers.authorization || '';
         if (h.startsWith('Bearer ')) { delete db.sessions[h.slice(7)]; dbm.save(); }
@@ -536,7 +648,7 @@ const server = http.createServer(async (req, res) => {
         const list = await allApps();
         const filtered = filterSort(list.map(decorate), q);
         const page = Math.max(1, Number(q.get('page') || 1));
-        const size = Math.min(60, Number(q.get('size') || 24));
+        const size = Math.min(300, Number(q.get('size') || 24));
         const start = (page - 1) * size;
         return json(res, 200, { total: filtered.length, page, items: filtered.slice(start, start + size).map(slim) });
       }
@@ -567,7 +679,8 @@ const server = http.createServer(async (req, res) => {
             homepage: full.homepage || '', updatedAt: full.updatedAt, createdAt: full.createdAt,
             sourceUrl: full.sourceUrl || '', storeUrl: full.storeUrl || '', readme: full.readme || '',
             releases: full.releases || null, downloadUrl: full.downloadUrl || '', size: full.size || 0,
-            changelog: full.changelog || '', rating: full.rating, featured: !!full.featured, shots: full.shots || []
+            changelog: full.changelog || '', rating: full.rating, featured: !!full.featured, shots: full.shots || [],
+            adult: !!full.adult
           },
           myReview: mine ? { id: mine.id, rating: mine.rating, text: mine.text, media: mine.media || [], status: mine.status, createdAt: mine.createdAt } : null
         });
@@ -638,6 +751,28 @@ const server = http.createServer(async (req, res) => {
         const id = q.get('id') || '';
         const links = await resolveStoreApk(id);
         return json(res, 200, { id, links });
+      }
+
+      /* 批量版本检测：POST /api/store/versions { items:[{packageName,name}] } */
+      if (p === '/api/store/versions' && req.method === 'POST') {
+        const b = await readJson(req);
+        const items = (Array.isArray(b.items) ? b.items : []).slice(0, 120)
+          .map((x) => ({ packageName: String(x.packageName || '').trim(), name: String(x.name || '').trim() }))
+          .filter((x) => /^[A-Za-z][\w.]*\.[\w.]+$/.test(x.packageName));
+        const out = [];
+        const queue = items.slice();
+        const worker = async () => {
+          while (queue.length) {
+            const it = queue.shift();
+            let data = null;
+            try { data = await resolveVersion(it.packageName, it.name); } catch (e) {}
+            out.push(data
+              ? Object.assign({ packageName: it.packageName, found: true }, data)
+              : { packageName: it.packageName, found: false, version: '' });
+          }
+        };
+        await Promise.all(new Array(Math.min(6, Math.max(1, items.length))).fill(0).map(worker));
+        return json(res, 200, { items: out, count: out.length });
       }
 
       /* 评论附件上传（图片 / 视频），需要登录 */

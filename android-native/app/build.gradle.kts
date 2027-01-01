@@ -11,8 +11,8 @@ android {
         applicationId = "com.gitappstore.nativeapp"
         minSdk = 24
         targetSdk = 34
-        versionCode = 120
-        versionName = "1.2.0"
+        versionCode = 130
+        versionName = "1.3.0"
     }
 
     signingConfigs {
@@ -60,4 +60,8 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.6.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // Shizuku：静默安装（需用户在 Shizuku 内手动授权本应用）
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:aidl:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
 }
