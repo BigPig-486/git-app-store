@@ -342,6 +342,8 @@ async function boot() {
   const pctEl = $('#splashPct');
   const barEl = $('#splashBar');
   const tipEl = $('#splashTip');
+  /* 首屏用规格里的 loadingIndicator（48 / filled） */
+  const stopSplashLdi = loadingIndicator($('#splashLdi'));
 
   let p = 0;
   const tips = ['正在连接服务器…', '正在加载应用索引…', '正在检查软件更新…', '马上就好…'];
@@ -365,6 +367,7 @@ async function boot() {
   $('#app').hidden = false;
   await render();
   setTimeout(() => {
+    stopSplashLdi();
     const sp = $('#splash');
     sp.classList.add('hide');
     setTimeout(() => { sp.hidden = true; }, 520);

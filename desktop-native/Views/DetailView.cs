@@ -345,16 +345,14 @@ public class DetailView : UserControl
         row.Children.Add(UiKit.DownloadChip(app, 110));
         host.Children.Add(row);
 
-        var bar = new ProgressBar
+        var bar = new M3CircularProgress
         {
-            Height = 4,
-            Width = 220,
-            Margin = new Thickness(0, 8, 0, 0),
-            Background = UiKit.B("SurfHigh"),
-            Foreground = UiKit.B("Primary"),
-            BorderThickness = new Thickness(0),
-            Minimum = 0,
-            Maximum = 100,
+            Width = M3CircularProgress.SpecSize,
+            Height = M3CircularProgress.SpecSize,
+            Margin = new Thickness(0, 10, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Wavy = true,
+            Value = 0,
             Visibility = Visibility.Collapsed,
         };
         host.Children.Add(bar);
@@ -373,8 +371,9 @@ public class DetailView : UserControl
             Dispatcher.Invoke(() =>
             {
                 var running = st.File == null && st.Error == null;
-                bar.Visibility = running && st.Total > 0 ? Visibility.Visible : Visibility.Collapsed;
-                bar.Value = st.Progress * 100;
+                bar.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+                bar.IsIndeterminate = running && st.Total <= 0;
+                bar.Value = st.Progress;
                 reveal.Visibility = st.File != null ? Visibility.Visible : Visibility.Collapsed;
             });
         }

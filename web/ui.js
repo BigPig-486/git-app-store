@@ -377,57 +377,96 @@ function logoMark() {
   </svg></span>`;
 }
 
-/* ================= M3 Expressive 加载指示器（shape-morph，非 AI 味圆环） ================= */
-/* 规格参照附件：loadingIndicator 48（filled / contained）、circularProgress 60·64（track 6，wavy）、
-   linearProgress 380（track 6 / 8，wavy，value 60） */
-function loadingIndicator(svgPath, opts) {
-  const o = Object.assign({ size: 48, thickness: 5, speed: 1, contained: false }, opts || {});
-  const c = o.size / 2;
-  const R = c - o.thickness / 2 - 1;
-  let t = 0, raf = 0;
-  const TWO = Math.PI * 2;
-  function frame() {
-    t += 0.016 * o.speed;
-    /* 圆(2.0) → 圆角方(4.6) → 圆，0.9Hz；整形状同时旋转 + 缺口呼吸 */
-    const n = 2 + 2.6 * (0.5 - 0.5 * Math.cos(t * TWO * 0.45));
-    const rot = t * TWO * 0.34;
-    const gap = 0.34 + 0.16 * Math.sin(t * TWO * 0.62);
-    const pts = [];
-    const steps = 150;
-    for (let i = 0; i <= steps; i++) {
-      const p = i / steps;
-      const th = rot - Math.PI / 2 + p * (TWO - gap);
-      const cs = Math.cos(th), sn = Math.sin(th);
-      const k = 1 / Math.pow(Math.pow(Math.abs(cs), n) + Math.pow(Math.abs(sn), n), 1 / n);
-      pts.push([c + cs * R * k, c + sn * R * k]);
-    }
-    let d = '';
-    pts.forEach(([x, y], i) => { d += (i ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2); });
-    svgPath.setAttribute('d', d);
-    raf = requestAnimationFrame(frame);
-  }
-  frame();
-  return () => cancelAnimationFrame(raf);
-}
+/* ================= M3 Expressive 加载组件 =================
+   规格唯一真源（设计稿 m.json）：
+   circularProgress  size 48 / trackThickness 6 / variant filled / wavy true
+   circularProgress  size 48 / trackThickness 6 / variant filled
+   loadingIndicator  size 48 / variant filled
+   palette amber / shape full / motion expressive / 深浅色 bothModes
+   ========================================================= */
+const M3_LOAD = { size: 48, thickness: 6, diameter: 34, waveDeg: 46, waveAmp: 1.1 };
 
-/* 确定进度：可波浪的环形（wavy circularProgress，trackThickness 6） */
-function wavyProgressRing(svgPath, percent, opts) {
-  const o = Object.assign({ r: 28, thickness: 6, amp: 0.95, waves: 2, cx: 32, cy: 32, spin: 0 }, opts || {});
-  const pct = Math.max(0, Math.min(100, Number(percent) || 0));
-  if (!svgPath) return;
-  if (pct <= 0) { svgPath.setAttribute('d', ''); return; }
-  const spanDeg = 360 * (pct / 100);
-  const steps = Math.max(24, Math.round(spanDeg));
-  const amp = o.amp * Math.min(1, pct / 14);
+/* 环：r = (48 - 6) / 2 = 21，圆心 24；波浪沿弧线做正弦扰动，波长 46°、振幅 1.1px（≈厚度 1/5） */
+function ringArcD(start, sweep, phase, wavy, o) {
+  const S = o.size, T = o.thickness, C = S / 2, R = (S - T) / 2;
+  const steps = Math.max(20, Math.round(Math.abs(sweep)));
+  const amp = wavy ? M3_LOAD.waveAmp * Math.min(1, Math.abs(sweep) / 14) : 0;
+  const waves = Math.max(1, Math.abs(sweep) / M3_LOAD.waveDeg);
   let d = '';
   for (let i = 0; i <= steps; i++) {
     const p = i / steps;
-    const ang = (-90 + p * spanDeg) * Math.PI / 180;
-    const ripple = Math.sin(p * Math.PI * 2 * o.waves - Math.PI / 2) * amp;
-    const rr = o.r + ripple;
-    const x = o.cx + Math.cos(ang) * rr;
-    const y = o.cy + Math.sin(ang) * rr;
-    d += (i === 0 ? 'M' : 'L') + x.toFixed(2) + ' ' + y.toFixed(2);
+    const a = (start + sweep * p) * Math.PI / 180;
+    const rr = R + Math.sin(p * Math.PI * 2 * waves + phase) * amp;
+    d += (i ? 'L' : 'M') + (C + Math.cos(a) * rr).toFixed(2) + ' ' + (C + Math.sin(a) * rr).toFixed(2);
   }
-  svgPath.setAttribute('d', d);
+  return d;
+}
+
+/* 一次性绘制（确定进度用；percent 传 0 表示清空） */
+function wavyProgressRing(svgPath, percent, opts) {
+  if (!svgPath) return;
+  const o = Object.assign({ size: M3_LOAD.size, thickness: M3_LOAD.thickness, wavy: true }, opts || {});
+  const pct = Math.max(0, Math.min(100, Number(percent) || 0));
+  if (pct <= 0) { svgPath.setAttribute('d', ''); return; }
+  svgPath.setAttribute('d', ringArcD(-90, Math.max(0.5, 360 * pct / 100), -Math.PI / 2, o.wavy, o));
+}
+
+/* 带波动的环（确定进度持续流动 / 不定长呼吸+旋转）。返回停止函数 */
+function mountProgressRing(host, opts) {
+  if (!host) return () => {};
+  const o = Object.assign({ size: M3_LOAD.size, thickness: M3_LOAD.thickness, wavy: true, value: 0, indeterminate: false }, opts || {});
+  const S = o.size, T = o.thickness, C = S / 2, R = (S - T) / 2;
+  host.innerHTML = `<svg viewBox="0 0 ${S} ${S}" width="${S}" height="${S}" aria-hidden="true">
+    <circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="currentColor" stroke-opacity=".18" stroke-width="${T}"></circle>
+    <path fill="none" stroke="currentColor" stroke-width="${T}" stroke-linecap="round" d=""></path></svg>`;
+  const path = host.querySelector('path');
+  const t0 = performance.now();
+  let raf = 0;
+  function frame(now) {
+    const t = (now - t0) / 1000;
+    if (o.indeterminate) {
+      /* 弧长 26°→286° 呼吸（1.6s），整弧 1.4s/圈，相位持续滚动让波浪流动 */
+      const grow = 0.5 - 0.5 * Math.cos(t * Math.PI * 2 / 1.6);
+      const sweep = 26 + grow * 260;
+      const start = -90 + (t * 360 / 1.4) % 360;
+      path.setAttribute('d', ringArcD(start, sweep, -t * Math.PI * 2 * 0.9, o.wavy, o));
+    } else {
+      const sweep = Math.max(0.5, Math.min(1, Number(o.value) || 0) * 360);
+      path.setAttribute('d', ringArcD(-90, sweep, -t * Math.PI * 2 / 1.1, o.wavy, o));
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  frame(t0);
+  return () => cancelAnimationFrame(raf);
+}
+
+/* loadingIndicator：超椭圆在 n=2（圆）与 n=5（圆角方）之间 morph，整形状同步旋转。
+   48 容器内图形直径 34，实心、无缺口、无轨道。 */
+function loadingIndicator(host, opts) {
+  if (!host) return () => {};
+  const o = Object.assign({ size: M3_LOAD.size, diameter: M3_LOAD.diameter, cycle: 2.2 }, opts || {});
+  const S = o.size, C = S / 2, R = o.diameter / 2;
+  host.innerHTML = `<svg viewBox="0 0 ${S} ${S}" width="${S}" height="${S}" aria-hidden="true">
+    <path fill="currentColor" d=""></path></svg>`;
+  const path = host.querySelector('path');
+  const t0 = performance.now();
+  let raf = 0;
+  function frame(now) {
+    const t = (now - t0) / 1000;
+    const cyc = (t % o.cycle) / o.cycle;
+    const n = 2 + 3 * (0.5 - 0.5 * Math.cos(cyc * Math.PI * 2));   /* 2 → 5 → 2 */
+    const rot = cyc * Math.PI * 2;
+    const steps = 180;
+    let d = '';
+    for (let i = 0; i <= steps; i++) {
+      const th = rot + (i / steps) * Math.PI * 2;
+      const cs = Math.cos(th), sn = Math.sin(th);
+      const k = 1 / Math.pow(Math.pow(Math.abs(cs), n) + Math.pow(Math.abs(sn), n), 1 / n);
+      d += (i ? 'L' : 'M') + (C + cs * R * k).toFixed(2) + ' ' + (C + sn * R * k).toFixed(2);
+    }
+    path.setAttribute('d', d);
+    raf = requestAnimationFrame(frame);
+  }
+  frame(t0);
+  return () => cancelAnimationFrame(raf);
 }

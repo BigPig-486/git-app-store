@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -17,6 +17,7 @@ public partial class HomeView : UserControl
 
     private async System.Threading.Tasks.Task LoadAsync()
     {
+        SetLoading(true);
         LoadingTip.Text = "正在加载…";
         try
         {
@@ -35,13 +36,18 @@ public partial class HomeView : UserControl
             StatReviews.Text = meta.Reviews.ToString();
             StatReviewsBox.Visibility = meta.Reviews > 0 ? Visibility.Visible : Visibility.Collapsed;
             LoadingTip.Text = list.Items.Count == 0 ? "这个分类暂时没有应用" : "";
+            SetLoading(false);
         }
         catch (Exception ex)
         {
             AppList.Children.Clear();
+            SetLoading(false);
             LoadingTip.Text = "加载失败：" + ex.Message;
         }
     }
+
+    private void SetLoading(bool on)
+        => HomeLoad.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
 
     private void RenderList(System.Collections.Generic.List<AppItem> items)
     {
@@ -55,14 +61,16 @@ public partial class HomeView : UserControl
         if (sender is RadioButton rb && rb.Tag is string t && t != _tab)
         {
             _tab = t;
+            SetLoading(true);
             LoadingTip.Text = "正在加载…";
             try
             {
                 var list = await Api.List(_tab, size: 40);
                 RenderList(list.Items);
                 LoadingTip.Text = list.Items.Count == 0 ? "这个分类暂时没有应用" : "";
+                SetLoading(false);
             }
-            catch (Exception ex) { LoadingTip.Text = "加载失败：" + ex.Message; }
+            catch (Exception ex) { SetLoading(false); LoadingTip.Text = "加载失败：" + ex.Message; }
         }
     }
 

@@ -114,20 +114,20 @@ function customApps(base) {
     {
       id: 'custom:git-app-store-android', type: 'custom', name: 'Git App-Store', developer: 'Git App-Store 团队',
       description: '本商店的安卓客户端：浏览 GitHub 开源应用、检测更新、评分评论、内置浏览器查看开源地址，支持图片与视频评论。',
-      category: '工具', color: '#7A5900', platform: ['android'], version: '1.4.1', packageName: 'com.gitappstore.nativeapp',
-      downloadUrl: '/downloads/GitAppStore-1.4.1.apk', size: 11158900, featured: true, license: 'Apache-2.0',
+      category: '工具', color: '#7A5900', platform: ['android'], version: '1.4.2', packageName: 'com.gitappstore.nativeapp',
+      downloadUrl: '/downloads/GitAppStore-1.4.2.apk', size: 11159168, featured: true, license: 'Apache-2.0',
       icon: '/icon.svg', shots: ['/shots/mobile-home.png', '/shots/mobile-detail.png', '/shots/mobile-settings.png'],
       sourceUrl: 'https://github.com/BigPig-486/git-app-store',
-      changelog: '1.4.1：修「点下载下不动 / 下下来装不上」。应用宝的下载 CDN 现在会先回一段 988 字节的 JS 挑战页，旧版把它当安装包存了，安装必然报解析失败；新版用不上屏的 WebView 跑完这段挑战拿通行 Cookie，再带 Cookie 重下，并且落盘前校验是否为真 APK（PK 头），某条直链被拦就自动换下一个来源。'
+      changelog: '1.4.2：加载动画按设计规格重做——所有进度环统一 48 尺寸、6 线宽，波浪幅度收到 1.1 像素（原来抖得像弹簧玩具）；整页加载换成会呼吸变形的实心形状，不再是匀速转圈。'
     },
     {
       id: 'custom:git-app-store-windows', type: 'custom', name: 'Git App-Store 电脑版', developer: 'Git App-Store 团队',
       description: 'Windows 原生桌面客户端（WPF/.NET 8）：无边框自绘窗口、矢量按钮、页面转场动画、内置浏览器，功能与手机端、网页端一致。单文件安装包，双击装好直接打开。',
-      category: '工具', color: '#7A5900', platform: ['windows'], version: '1.4.1',
-      downloadUrl: '/downloads/GitAppStore-1.4.1-Setup.exe', size: 63539782, featured: true, license: 'Apache-2.0',
+      category: '工具', color: '#7A5900', platform: ['windows'], version: '1.4.2',
+      downloadUrl: '/downloads/GitAppStore-1.4.2-Setup.exe', size: 63538677, featured: true, license: 'Apache-2.0',
       icon: '/icon.svg', shots: ['/shots/desktop-home.png', '/shots/mobile-home.png'],
       sourceUrl: 'https://github.com/BigPig-486/git-app-store',
-      changelog: '1.4.1：下载改走服务端代理——商店应用的安装包不再由客户端直连 CDN（那样只会拿到一段 988 字节的拦截网页），服务端把挑战跑完再把真包转过来，列表与详情页的下载都能真正拿到文件；顺带修了商店应用「解析不到下载地址」的空地址问题。'
+      changelog: '1.4.2：加载动画按设计规格重做——首页加载改用实心变形指示器（48），详情页下载进度改成 48 的波浪进度环，线宽 6、波浪幅度 1.1 像素，与手机端、网页端同一套参数。'
     }
   ];
 }

@@ -341,7 +341,7 @@ private fun DownloadBlock(a: AppItem, onOpenSource: (String, String) -> Unit) {
     when (st) {
         is DlState.Running -> {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                WavyProgressRing(st.progress.coerceAtLeast(0f), size = 72, thickness = 7f)
+                WavyProgressRing(st.progress.coerceAtLeast(0f))
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(
@@ -358,7 +358,7 @@ private fun DownloadBlock(a: AppItem, onOpenSource: (String, String) -> Unit) {
         }
         is DlState.Installing -> {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                WavyProgressRing(st.progress.coerceAtLeast(0f), size = 72, thickness = 7f)
+                WavyProgressRing(st.progress.coerceAtLeast(0f))
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(

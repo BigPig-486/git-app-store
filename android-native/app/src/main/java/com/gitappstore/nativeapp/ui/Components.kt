@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,12 +81,13 @@ private fun superEllipsePath(size: Float, n: Float): Path {
     return p
 }
 
-/** 形状在圆 ↔ 超椭圆之间往复，同时整体旋转（用于整页加载）。 */
+/** 形状在圆 ↔ 超椭圆之间往复，同时整体旋转（loadingIndicator）。
+ *  规格：size 48 / variant filled（实心形状，没有轨道）/ shape full / motion expressive。 */
 @Composable
 fun LoadingIndicator(
     modifier: Modifier = Modifier,
-    size: Int = 128,
-    thickness: Float = 11f,
+    size: Int = 48,
+    thickness: Float = 6f,
     color: Color = MaterialTheme.colorScheme.primary,
 ) {
     val tr = rememberInfiniteTransition(label = "li")
@@ -99,17 +101,22 @@ fun LoadingIndicator(
     )
     Canvas(modifier = modifier.size(size.dp)) {
         val s = this.size.minDimension
+        val d = s * 0.71f                 /* 48 容器里的图形直径 34，与规格的留白一致 */
+        val off = (s - d) / 2f
         rotate(spin) {
-            val path = superEllipsePath(s, morph)
-            drawPath(path, color = color.copy(alpha = 0.25f), style = Stroke(width = thickness))
-            drawPath(path, color = color, style = Stroke(width = thickness))
+            translate(off, off) {
+                val path = superEllipsePath(d, morph)
+                /* 规格是 filled：实心形状，不叠轨道、不描边 */
+                drawPath(path, color = color)
+            }
         }
     }
 }
 
-/** 下载进度环（细环 + 百分比在中心）；progress < 0 时显示不确定进度的旋转弧。 */
+/** 下载进度环（细环 + 百分比在中心）；progress < 0 时显示不确定进度的旋转弧。
+ *  规格：circularProgress / size 48 / trackThickness 6 / variant filled。 */
 @Composable
-fun ProgressRing(progress: Float, modifier: Modifier = Modifier, size: Int = 40, thickness: Float = 3.5f) {
+fun ProgressRing(progress: Float, modifier: Modifier = Modifier, size: Int = 48, thickness: Float = 6f) {
     val color = MaterialTheme.colorScheme.primary
     val indeterminate = progress < 0f
     val tr = rememberInfiniteTransition(label = "pr")
@@ -121,7 +128,8 @@ fun ProgressRing(progress: Float, modifier: Modifier = Modifier, size: Int = 40,
     Box(modifier.size(size.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val s = this.size.minDimension
-            val r = s / 2f - thickness
+            /* 轨道半径按「外径减半个线宽」算：(48-6)/2 = 21，跟规格对得上 */
+            val r = s / 2f - thickness / 2f
             val c = Offset(s / 2f, s / 2f)
             drawCircle(color = color.copy(alpha = 0.18f), radius = r, center = c, style = Stroke(thickness))
             if (indeterminate) {
@@ -149,32 +157,35 @@ fun ProgressRing(progress: Float, modifier: Modifier = Modifier, size: Int = 40,
     }
 }
 
-/** 波浪进度环（详情页下载用）。 */
+/** 波浪进度环（下载用）。
+ *  规格：circularProgress / size 48 / trackThickness 6 / wavy true / variant filled。
+ *  波浪振幅取 1/5 个线宽（别做成弹簧玩具），波长约 46°，相位随 1.1 秒缓缓流动。 */
 @Composable
-fun WavyProgressRing(progress: Float, modifier: Modifier = Modifier, size: Int = 132, thickness: Float = 10f) {
+fun WavyProgressRing(progress: Float, modifier: Modifier = Modifier, size: Int = 48, thickness: Float = 6f) {
     val tr = rememberInfiniteTransition(label = "wr")
     val phase by tr.animateFloat(
         0f, (Math.PI * 2).toFloat(),
-        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "phase",
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "phase",
     )
     val color = MaterialTheme.colorScheme.primary
     Canvas(modifier = modifier.size(size.dp)) {
         val s = this.size.minDimension
-        val r = s / 2f - thickness
+        val r = s / 2f - thickness / 2f
         val c = Offset(s / 2f, s / 2f)
         drawCircle(color = color.copy(alpha = 0.18f), radius = r, center = c, style = Stroke(thickness))
-        val steps = 200
+        val steps = 240
         val sweep = (progress.coerceIn(0f, 1f)) * 360f
         val path = Path()
         for (i in 0..steps) {
             val a = ((i.toFloat() / steps) * sweep - 90f) * (Math.PI / 180).toFloat()
-            val amp = thickness * 0.45f
-            val rr = r + amp * sin(a * 7f + phase)
+            val amp = thickness * 0.2f
+            /* k = 7.8 rad⁻¹ ≈ 46° 一个波 */
+            val rr = r + amp * sin(a * 7.8f + phase)
             val x = c.x + rr * cos(a)
             val y = c.y + rr * sin(a)
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
-        drawPath(path, color = color, style = Stroke(width = thickness * 0.85f))
+        drawPath(path, color = color, style = Stroke(width = thickness, cap = androidx.compose.ui.graphics.StrokeCap.Round))
     }
 }
 
@@ -340,12 +351,12 @@ fun DownloadChip(app: AppItem, modifier: Modifier = Modifier) {
     when (st) {
         is DlState.Running -> {
             Box(modifier.pressable { Downloader.cancel(app.id) }, contentAlignment = Alignment.Center) {
-                ProgressRing(st.progress, size = 40)
+                ProgressRing(st.progress)
             }
         }
         is DlState.Installing -> {
             Box(modifier, contentAlignment = Alignment.Center) {
-                ProgressRing(if (st.silent) st.progress else -1f, size = 40)
+                ProgressRing(if (st.silent) st.progress else -1f)
             }
         }
         is DlState.Installed -> {

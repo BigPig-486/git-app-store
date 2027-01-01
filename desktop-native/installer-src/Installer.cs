@@ -19,7 +19,7 @@ namespace GitAppStoreSetup
     internal static class Program
     {
         private const string Magic = "GASPKG01";
-        private const string Version = "1.4.1";
+        private const string Version = "1.4.2";
         private const string AppExeName = "GitAppStore.exe";
 
         [STAThread]

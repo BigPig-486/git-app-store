@@ -142,7 +142,7 @@ fun UpdateScreen(onBack: () -> Unit) {
 
         if (st.loading) {
             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                WavyProgressRing(st.progress, size = 100, thickness = 9f)
+                WavyProgressRing(st.progress)
                 Spacer(Modifier.height(14.dp))
                 Text(st.step, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(10.dp))

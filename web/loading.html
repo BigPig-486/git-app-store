@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>加载组件 · M3 Expressive</title>
+<style>
+  /* 参数全部来自设计规格：paletteKey amber / shape full / motion expressive / bothModes true */
+  :root{
+    --primary:#7A5900;
+    --on-primary:#FFFFFF;
+    --primary-container:#FFE08C;
+    --surface:#FFFBF0;
+    --on-surface:#221A00;
+    --on-surface-variant:#54442B;
+    --track:#EDE0BE;
+    --outline:#8A7551;
+    --radius:24px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --primary:#F3C33C;
+      --on-primary:#3F2E00;
+      --primary-container:#5C4400;
+      --surface:#14120B;
+      --on-surface:#EFE3C4;
+      --on-surface-variant:#D6C4A0;
+      --track:#3A3423;
+      --outline:#9C8760;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;padding:32px 20px 56px;background:var(--surface);color:var(--on-surface);
+    font-family:"Google Sans",Roboto,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1{margin:0 0 4px;font-size:26px;font-weight:600;letter-spacing:-.2px}
+  .sub{margin:0 0 28px;font-size:13px;color:var(--on-surface-variant)}
+  .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));max-width:920px}
+  .card{
+    background:var(--surface);border:1px solid var(--track);border-radius:var(--radius);
+    padding:28px 20px 20px;display:flex;flex-direction:column;align-items:center;gap:18px;
+    box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.04);
+  }
+  .stage{height:96px;display:grid;place-items:center}
+  .meta{width:100%;border-top:1px solid var(--track);padding-top:14px;font-size:12px;line-height:1.9;color:var(--on-surface-variant)}
+  .meta b{color:var(--on-surface);font-weight:600}
+  .meta code{
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;
+    background:var(--primary-container);color:var(--on-primary);border-radius:6px;padding:1px 6px;
+  }
+  .pct{font-size:12px;font-variant-numeric:tabular-nums;color:var(--on-surface-variant)}
+
+  /* ===== 通用环形容器：48×48，轨道厚 6（规格 trackThickness） ===== */
+  .cprog{width:48px;height:48px;display:inline-grid;place-items:center;position:relative}
+  .cprog svg{display:block;overflow:visible}
+  .cprog__track{stroke:var(--track);fill:none}
+  .cprog__ind{stroke:var(--primary);fill:none;stroke-linecap:round}
+
+  /* ===== loadingIndicator：48 容器，形状 morph（圆 ↔ 圆角方） ===== */
+  .ldi{width:48px;height:48px;display:grid;place-items:center}
+  .ldi svg{display:block;overflow:visible}
+  .ldi__shape{fill:var(--primary)}
+</style>
+</head>
+<body>
+  <h1>加载组件</h1>
+  <p class="sub">按设计规格逐一实现：尺寸 48、轨道厚度 6、波浪形态、形状变形；配色 amber，动效 expressive，形状 full，深浅色同时适配。</p>
+
+  <div class="grid">
+    <!-- 1. circularProgress / wavy:true / trackThickness 6 -->
+    <div class="card">
+      <div class="stage"><span class="cprog" id="wavyBox"></span></div>
+      <div class="pct" id="wavyPct">62%</div>
+      <div class="meta">
+        <b>circularProgress</b><br />
+        kind <code>circularProgress</code> · variant <code>filled</code><br />
+        size <code>48</code> · trackThickness <code>6</code> · wavy <code>true</code>
+      </div>
+    </div>
+
+    <!-- 2. circularProgress / 无 wavy / trackThickness 6 -->
+    <div class="card">
+      <div class="stage"><span class="cprog" id="plainBox"></span></div>
+      <div class="pct" id="plainPct">62%</div>
+      <div class="meta">
+        <b>circularProgress</b><br />
+        kind <code>circularProgress</code> · variant <code>filled</code><br />
+        size <code>48</code> · trackThickness <code>6</code> · wavy <code>false</code>
+      </div>
+    </div>
+
+    <!-- 3. loadingIndicator / 48 -->
+    <div class="card">
+      <div class="stage"><span class="ldi" id="ldiBox"></span></div>
+      <div class="pct">不定长</div>
+      <div class="meta">
+        <b>loadingIndicator</b><br />
+        kind <code>loadingIndicator</code> · variant <code>filled</code><br />
+        size <code>48</code>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ============================================================
+   规格唯一真源（来自 m.json）
+   groups[0].items[0] circularProgress size 48 wavy true trackThickness 6 filled
+   groups[1].items[0] circularProgress size 48 trackThickness 6 filled
+   groups[2].items[0] loadingIndicator size 48 filled
+   ============================================================ */
+const SPEC = { size: 48, trackThickness: 6, variant: 'filled' };
+
+/* 环形：轨道圆 + 指示弧。r = (48 - 6) / 2 = 21，圆心 24 */
+function mountRing(host, opts) {
+  const o = Object.assign({ value: 0.62, wavy: false, indeterminate: false }, opts || {});
+  const S = SPEC.size, T = SPEC.trackThickness, C = S / 2, R = (S - T) / 2;
+  host.innerHTML = `
+    <svg viewBox="0 0 ${S} ${S}" width="${S}" height="${S}">
+      <circle class="cprog__track" cx="${C}" cy="${C}" r="${R}" stroke-width="${T}"></circle>
+      <path class="cprog__ind" stroke-width="${T}" d=""></path>
+    </svg>`;
+  const path = host.querySelector('.cprog__ind');
+  const start0 = -90;
+  let raf = 0, t0 = performance.now();
+
+  /* 波浪环：沿弧线做正弦扰动，波长约 46°（肉眼能看到 3~4 个起伏），
+     振幅 1.1px ≈ 轨道厚度的 1/5，幅度压着走才不像弹簧玩具 */
+  function arc(start, sweep, phase) {
+    const steps = Math.max(20, Math.round(Math.abs(sweep)));
+    const amp = o.wavy ? 1.1 : 0;
+    const waves = Math.max(1, Math.abs(sweep) / 46);
+    let d = '';
+    for (let i = 0; i <= steps; i++) {
+      const p = i / steps;
+      const deg = start + sweep * p;
+      const a = deg * Math.PI / 180;
+      const rr = R + Math.sin(p * Math.PI * 2 * waves + phase) * amp;
+      const x = C + Math.cos(a) * rr;
+      const y = C + Math.sin(a) * rr;
+      d += (i ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2);
+    }
+    path.setAttribute('d', d);
+  }
+
+  function frame(now) {
+    const t = (now - t0) / 1000;
+    if (o.indeterminate) {
+      /* 不定长：弧长在 26°→286° 之间呼吸，整弧同时匀速旋转；相位滚动让波浪持续流动 */
+      const grow = 0.5 - 0.5 * Math.cos(t * Math.PI * 2 / 1.6);
+      const sweep = 26 + grow * 260;
+      const start = start0 + (t * 360 / 1.4) % 360;
+      arc(start, sweep, -t * Math.PI * 2 * 0.9);
+    } else {
+      /* 确定：从 12 点开始顺时针铺满 value×360°，波浪相位随 1.1s 一个周期缓缓流动 */
+      const sweep = Math.max(0.5, Math.min(1, o.value) * 360);
+      arc(start0, sweep, -t * Math.PI * 2 / 1.1);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  frame(t0);
+  return () => cancelAnimationFrame(raf);
+}
+
+/* loadingIndicator：超椭圆在 n=2（圆）与 n=5（圆角方）之间变形，整形状同步旋转。
+   48 容器内图形直径 34，视觉留白与原规格一致。 */
+function mountLoadingIndicator(host) {
+  const S = SPEC.size, D = 34, C = S / 2, R = D / 2;
+  host.innerHTML = `<svg viewBox="0 0 ${S} ${S}" width="${S}" height="${S}"><path class="ldi__shape" d=""></path></svg>`;
+  const path = host.querySelector('.ldi__shape');
+  const t0 = performance.now();
+  let raf = 0;
+
+  function frame(now) {
+    const t = (now - t0) / 1000;
+    const cycle = (t % 2.2) / 2.2;                 // 0→1 一个完整周期
+    const morph = 0.5 - 0.5 * Math.cos(cycle * Math.PI * 2); // 0→1→0
+    const n = 2 + 3 * morph;
+    const rot = cycle * Math.PI * 2;
+    const steps = 180;
+    let d = '';
+    for (let i = 0; i <= steps; i++) {
+      const th = rot + (i / steps) * Math.PI * 2;
+      const cs = Math.cos(th), sn = Math.sin(th);
+      const k = 1 / Math.pow(Math.pow(Math.abs(cs), n) + Math.pow(Math.abs(sn), n), 1 / n);
+      const x = C + cs * R * k;
+      const y = C + sn * R * k;
+      d += (i ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2);
+    }
+    path.setAttribute('d', d);
+    raf = requestAnimationFrame(frame);
+  }
+  frame(t0);
+  return () => cancelAnimationFrame(raf);
+}
+
+mountRing(document.getElementById('wavyBox'), { value: 0.62, wavy: true });
+mountRing(document.getElementById('plainBox'), { value: 0.62, wavy: false });
+mountLoadingIndicator(document.getElementById('ldiBox'));
+</script>
+</body>
+</html>

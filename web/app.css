@@ -205,8 +205,7 @@ html{-webkit-tap-highlight-color:transparent}
 @keyframes logoPop{0%{transform:scale(.6) rotate(-8deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
 .splash__title{font-size:28px;font-weight:600;letter-spacing:-.4px}
 .splash__sub{font-size:12.5px;letter-spacing:.6px;color:var(--on-surface-variant)}
-.splash__ring{margin-top:10px;animation:ringSpin 2.4s linear infinite}
-@keyframes ringSpin{to{transform:rotate(360deg)}}
+.splash__ldi{display:grid;place-items:center;color:var(--primary);margin-top:6px;width:48px;height:48px}
 .splash__bar{display:flex;align-items:center;gap:12px;width:min(300px,72vw);margin-top:6px}
 .splash__bar .wlin{flex:1}
 .splash__pct{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--primary);min-width:42px;text-align:right}
