@@ -234,6 +234,14 @@ public static class Api
     }
 
     /// <summary>商店应用的 APK 直链（服务端现解析）。</summary>
+    /// <summary>
+    /// 商店应用的安装包直连地址：走服务端的下载代理。
+    /// 应用宝的 CDN 会对非浏览器请求回一段 JS 挑战页，客户端直接抓直链只会拿到网页，
+    /// 服务端已经把挑战跑完并把真包流式转发出来，客户端拿到的就是 200 + APK。
+    /// </summary>
+    public static string StoreDownloadUrl(string appId) =>
+        Base + "/api/store/download?id=" + Uri.EscapeDataString(appId);
+
     public static async Task<string> StoreApk(string appId)
     {
         var text = await GetText("/api/store/apk?id=" + Uri.EscapeDataString(appId));

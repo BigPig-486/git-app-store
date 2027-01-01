@@ -21,13 +21,21 @@ public static class Downloader
 
     public static double ProgressOf(string key) => States.TryGetValue(key, out var s) ? Math.Round(s.Progress * 100) : 0;
 
-    /// <summary>下载一个应用：商店应用先让服务端解析 APK 直链，再走统一下载。</summary>
+    /// <summary>
+    /// 下载一个应用：商店应用直接走服务端的下载代理（它负责穿透 CDN 的挑战页并带上真实文件名），
+    /// 其余应用按自己的 downloadUrl 下。
+    /// </summary>
     public static async Task StartAppAsync(AppItem app)
     {
         if (IsRunning(app.Id)) return;
         var url = app.DownloadUrl;
         var name = FileNameOf(app);
-        if (string.IsNullOrWhiteSpace(url) || app.Type == "store")
+        if (app.Type == "store")
+        {
+            Set(app.Id, new DownloadState(0, 0, 0, null, null));
+            url = Api.StoreDownloadUrl(app.Id);
+        }
+        else if (string.IsNullOrWhiteSpace(url))
         {
             Set(app.Id, new DownloadState(0, 0, 0, null, null));
             try

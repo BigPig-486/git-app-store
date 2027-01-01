@@ -114,11 +114,11 @@ function customApps(base) {
     {
       id: 'custom:git-app-store-android', type: 'custom', name: 'Git App-Store', developer: 'Git App-Store 团队',
       description: '本商店的安卓客户端：浏览 GitHub 开源应用、检测更新、评分评论、内置浏览器查看开源地址，支持图片与视频评论。',
-      category: '工具', color: '#7A5900', platform: ['android'], version: '1.4.0', packageName: 'com.gitappstore.nativeapp',
-      downloadUrl: '/downloads/GitAppStore-1.4.0.apk', size: 11154596, featured: true, license: 'Apache-2.0',
+      category: '工具', color: '#7A5900', platform: ['android'], version: '1.4.1', packageName: 'com.gitappstore.nativeapp',
+      downloadUrl: '/downloads/GitAppStore-1.4.1.apk', size: 11158900, featured: true, license: 'Apache-2.0',
       icon: '/icon.svg', shots: ['/shots/mobile-home.png', '/shots/mobile-detail.png', '/shots/mobile-settings.png'],
       sourceUrl: 'https://github.com/BigPig-486/git-app-store',
-      changelog: '1.4.0：Shizuku 静默安装正式接通——开开关重启一次后，点下载直接以 shell 身份装完，不弹系统安装界面；列表与详情页都能看到安装进度，装好显示「打开」。同时按 komi-store 的动效规格重做转场（方向性滑动 + 弹簧回弹），点按改为缩放反馈、不再出现蓝色高亮。'
+      changelog: '1.4.1：修「点下载下不动 / 下下来装不上」。应用宝的下载 CDN 现在会先回一段 988 字节的 JS 挑战页，旧版把它当安装包存了，安装必然报解析失败；新版用不上屏的 WebView 跑完这段挑战拿通行 Cookie，再带 Cookie 重下，并且落盘前校验是否为真 APK（PK 头），某条直链被拦就自动换下一个来源。'
     },
     {
       id: 'custom:git-app-store-windows', type: 'custom', name: 'Git App-Store 电脑版', developer: 'Git App-Store 团队',

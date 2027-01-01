@@ -357,9 +357,11 @@ async function serveDownload(res, rawUrl, nameHint) {
   if (!/^https?:$/.test(u.protocol)) return json(res, 400, { error: 'bad protocol' });
   if (!dlHostOk(u.hostname)) return json(res, 403, { error: 'host not allowed: ' + u.hostname });
   try {
-    const r = await fetch(u.href, { redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0 GitAppStore/1.2' } });
-    if (!r.ok) return json(res, 502, { error: 'upstream HTTP ' + r.status });
-    const len = r.headers.get('content-length');
+    /* 走 openApkStream：它会处理 CDN 的机器人挑战页并在必要时带 Cookie 重放，
+       否则直接把 json/html 当安装包存下去，装的时候只会报「解析包失败」 */
+    const opened = await openApkStream(u.href);
+    if (opened.error) return json(res, 502, { error: opened.error });
+    const len = opened.size;
     let name = String(nameHint || '').trim();
     if (!name) {
       const base = decodeURIComponent((u.pathname.split('/').pop() || '').split('?')[0]);
@@ -367,23 +369,172 @@ async function serveDownload(res, rawUrl, nameHint) {
     }
     name = name.replace(/[^\w.\-\u4e00-\u9fa5]/g, '_').slice(0, 120);
     const head = {
-      'Content-Type': r.headers.get('content-type') || 'application/octet-stream',
+      'Content-Type': opened.contentType || 'application/octet-stream',
       'Content-Disposition': 'attachment; filename="' + name + '"; filename*=UTF-8\'\'' + encodeURIComponent(name),
       'Cache-Control': 'no-store',
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Expose-Headers': 'Content-Length,Content-Disposition'
     };
-    if (len) head['Content-Length'] = len;
+    if (len > 0) head['Content-Length'] = String(len);
     res.writeHead(200, head);
-    if (r.body) {
-      for await (const chunk of r.body) res.write(chunk);
-    }
-    res.end();
+    const upstream = opened.res;
+    let closed = false;
+    const cleanup = () => { if (closed) return; closed = true; try { upstream.destroy(); } catch (e) {} };
+    res.on('close', cleanup);
+    upstream.on('error', cleanup);
+    upstream.pipe(res);
     return null;
   } catch (e) {
     try { json(res, 502, { error: 'download failed: ' + e.message }); } catch (e2) {}
     return null;
   }
+}
+
+/* ---------------- 商店应用 APK 下载代理（穿透 CDN 的机器人挑战） ----------------
+ * 应用宝的下载 CDN（腾讯 EdgeOne）现在对「不是浏览器」的请求一律先回一段 ~988 字节的 JS 挑战页，
+ * 跑完脚本拿到 __tst_status / EO_Bot_Ssid 两个 Cookie 再请求，才会 302 去真正的 .apk。
+ *
+ * 不处理它的后果很具体：客户端把这段 HTML 当安装包存下来，安装时报「解析包失败」，
+ * 用户看到的现象就是「点了下载没反应 / 下载了装不上」。
+ * 这里在服务端把挑战脚本执行一遍（它就是给浏览器跑的普通 JS），拿 Cookie 重放，然后流式转发真包。
+ */
+const httpsMod = require('https');
+const vmMod = require('vm');
+
+const APK_UA = 'Mozilla/5.0 (Linux; Android 13; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
+const apkCookieCache = new Map();
+
+function rawGet(u, headers) {
+  return new Promise((resolve, reject) => {
+    const mod = /^https:/i.test(u) ? httpsMod : http;
+    const req = mod.get(u, { headers }, (res) => resolve({ req, res }));
+    req.on('error', reject);
+    req.setTimeout(30000, () => req.destroy(new Error('timeout')));
+  });
+}
+
+function readAll(res, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let n = 0;
+    res.on('data', (c) => {
+      chunks.push(c);
+      n += c.length;
+      if (limit && n > limit) res.destroy();
+    });
+    res.on('close', () => resolve(Buffer.concat(chunks)));
+    res.on('error', reject);
+  });
+}
+
+/** 在沙箱里跑挑战页的脚本，收集它写进 document.cookie 的东西 */
+function solveBotChallenge(html, pageUrl, ua) {
+  const scripts = [...String(html).matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
+  if (!scripts.length) return '';
+  const cookies = [];
+  const sandbox = {
+    document: {
+      set cookie(v) { cookies.push(String(v)); },
+      get cookie() { return cookies.join('; '); }
+    },
+    location: { href: pageUrl, replace() {}, reload() {} },
+    navigator: { userAgent: ua },
+    console: { log() {}, warn() {}, error() {} },
+    atob: (s) => Buffer.from(String(s), 'base64').toString('binary'),
+    btoa: (s) => Buffer.from(String(s), 'binary').toString('base64'),
+    setTimeout: () => 0
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  for (const code of scripts) {
+    try { vmMod.runInNewContext(code, sandbox, { timeout: 3000 }); } catch (e) { /* 单段失败不影响其它段 */ }
+  }
+  return cookies.map((c) => c.split(';')[0]).filter(Boolean).join('; ');
+}
+
+/**
+ * 打开一个 APK 直链，返回 { res, size, contentType } 或 { error }。
+ * 自动处理：挑战页 → 解 Cookie → 重放；302/301 跳转；同一 CDN 的 Cookie 复用 20 分钟。
+ */
+async function openApkStream(url) {
+  let host = '';
+  try { host = new URL(url).hostname; } catch (e) { return { error: 'bad url' }; }
+  const cached = apkCookieCache.get(host);
+  let cookie = cached && Date.now() - cached.ts < 20 * 60 * 1000 ? cached.cookie : '';
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const headers = { 'user-agent': APK_UA, accept: '*/*', 'accept-language': 'zh-CN,zh;q=0.9' };
+    if (cookie) headers.cookie = cookie;
+    let cur = url;
+    for (let hop = 0; hop < 6; hop++) {
+      let got;
+      try { got = await rawGet(cur, headers); } catch (e) { return { error: 'upstream: ' + e.message }; }
+      const res = got.res;
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        try { cur = new URL(res.headers.location, cur).href; } catch (e) { return { error: 'bad redirect' }; }
+        continue;
+      }
+      const ct = String(res.headers['content-type'] || '');
+      if (ct.indexOf('text/html') >= 0) {
+        const body = await readAll(res, 512 * 1024);
+        if (attempt === 0) {
+          const solved = solveBotChallenge(body.toString('utf8'), cur, APK_UA);
+          if (solved) {
+            cookie = solved;
+            apkCookieCache.set(host, { cookie: solved, ts: Date.now() });
+            break; /* 带着新 Cookie 从头再来一次 */
+          }
+        }
+        return { error: 'blocked by cdn' };
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        return { error: 'upstream HTTP ' + res.statusCode };
+      }
+      return { res, size: Number(res.headers['content-length'] || 0), contentType: ct, finalUrl: cur };
+    }
+    if (!cookie) return { error: 'challenge unsolved' };
+  }
+  return { error: 'challenge unsolved' };
+}
+
+/** GET /api/store/download?id=<appId>：把商店应用的官方安装包转给客户端 */
+async function serveStoreApkDownload(req, res, id) {
+  let links = [];
+  try { links = await resolveStoreApk(id); } catch (e) { links = []; }
+  if (!links.length) return json(res, 404, { error: '没有解析到该应用的官方安装包直链' });
+
+  let lastErr = '';
+  for (const link of links.slice(0, 4)) {
+    if (!link || !link.url) continue;
+    const opened = await openApkStream(link.url);
+    if (opened.error) { lastErr = opened.error; continue; }
+    let name = String(link.name || '').replace(/[^\w.\-\u4e00-\u9fa5]/g, '_').slice(0, 100) || 'app.apk';
+    if (!/\.apk$/i.test(name)) name += '.apk';
+    const head = {
+      'Content-Type': 'application/vnd.android.package-archive',
+      'Content-Disposition': 'attachment; filename="' + name + '"; filename*=UTF-8\'\'' + encodeURIComponent(name),
+      'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Expose-Headers': 'Content-Length,Content-Disposition'
+    };
+    if (opened.size > 0) head['Content-Length'] = String(opened.size);
+    res.writeHead(200, head);
+    const upstream = opened.res;
+    let closed = false;
+    const cleanup = () => {
+      if (closed) return;
+      closed = true;
+      try { upstream.destroy(); } catch (e) {}
+    };
+    req.on('close', cleanup);
+    res.on('close', cleanup);
+    upstream.on('error', cleanup);
+    upstream.pipe(res);
+    return null;
+  }
+  return json(res, 502, { error: '下载源都被拦截或不可用：' + (lastErr || 'unknown') });
 }
 
 /* ---------------- 商店应用 APK 直链解析 ---------------- */
@@ -838,8 +989,11 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/store/apk') {
         const id = q.get('id') || '';
         const links = await resolveStoreApk(id);
-        return json(res, 200, { id, links });
+        return json(res, 200, { id, links, proxy: '/api/store/download?id=' + encodeURIComponent(id) });
       }
+
+      /* 商店应用安装包直连下载：服务端穿透 CDN 挑战后把真包流式转给客户端 */
+      if (p === '/api/store/download') return serveStoreApkDownload(req, res, q.get('id') || '');
 
       /* 批量版本检测：POST /api/store/versions { items:[{packageName,name}] } */
       if (p === '/api/store/versions' && req.method === 'POST') {

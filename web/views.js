@@ -853,34 +853,22 @@ function installApp(app) {
   });
 }
 
-/* 商店应用：直接下官方 APK 直链，不跳应用商店 */
+/* 商店应用：走服务端下载代理，由服务端穿透 CDN 的挑战页后把真包转过来 */
 async function downloadStore(app) {
-  toast('正在解析官方安装包…');
+  const proxy = '/api/store/download?id=' + encodeURIComponent(app.id);
   try {
     const r = await apiApps.storeApk(app.id);
     const links = r.links || [];
-    if (links.length === 1) {
-      downloadFile(links[0].url, app.id, app.version);
-      markInstalled(app.id, app.version);
-      toast('已开始下载 ' + links[0].name);
-      return;
-    }
-    if (links.length > 1) {
-      openSheet({ title: '选择安装包', body: `<div class="list">${links.map((l) => `
-        <button class="list-item" data-dl="${attr(l.url)}">
-          <span class="li__lead">${icon('android', 'ms--18')}</span>
-          <span class="li__body"><span class="li__title wrap-any">${esc(l.name)}</span>
-            <span class="li__sup">官方直链下载</span></span>
-          <span class="li__trail">${icon('download')}</span></button>`).join('')}</div>` });
-      $$('#sheetLayer [data-dl]').forEach((b) => b.onclick = () => {
-        markInstalled(app.id, app.version);
-        downloadFile(b.dataset.dl, app.id, app.version, b.querySelector('.li__title').textContent.trim());
-      });
-      return;
-    }
-    openSheet({ title: '没有官方直链', body: `<p class="small muted">「${esc(app.name)}」的官网没有公开 .apk 直链，只能打开官方下载页获取安装包。</p>
+    if (!links.length) {
+      openSheet({ title: '没有官方直链', body: `<p class="small muted">「${esc(app.name)}」的官网没有公开 .apk 直链，只能打开官方下载页获取安装包。</p>
       <div class="row" style="gap:8px"><button class="btn btn--filled btn--sm" data-act="site">${icon('open_in_browser', 'ms--18')}打开官方下载页</button></div>` });
-    $('[data-act="site"]').onclick = () => { closeSheet(); openBrowser(app.storeUrl || app.homepage || ''); };
+      $('[data-act="site"]').onclick = () => { closeSheet(); openBrowser(app.storeUrl || app.homepage || ''); };
+      return;
+    }
+    const name = (links[0].name || app.name || 'app') + (String(links[0].name || '').endsWith('.apk') ? '' : '.apk');
+    markInstalled(app.id, app.version);
+    toast('已开始下载 ' + name);
+    downloadFile(proxy, app.id, app.version, name);
   } catch (e) {
     toast('解析失败：' + e.message);
   }
@@ -896,7 +884,7 @@ function downloadFile(url, appId, version, nameHint) {
 }
 
 /* ---------------- 下载：网页直接走浏览器下载；客户端交给系统下载器 ---------------- */
-const DL = { apk: '/downloads/GitAppStore-1.4.0.apk', win: '/downloads/GitAppStore-1.3.0-Setup.exe' };
+const DL = { apk: '/downloads/GitAppStore-1.4.1.apk', win: '/downloads/GitAppStore-1.3.0-Setup.exe' };
 
 function downloadFile(url, appId, version, nameHint) {
   if (!url || url === 'undefined' || url === 'null') {
@@ -925,8 +913,12 @@ function startDownload(url, opts) {
       return;
     }
   } catch (e) {}
-  /* 浏览器：直接用浏览器自己的下载，不走应用内进度面板 */
-  const target = abs.indexOf(SERVER + '/') === 0 ? abs : SERVER + '/api/dl?u=' + encodeURIComponent(abs) + '&name=' + encodeURIComponent(name);
+  /* 浏览器：直接用浏览器自己的下载，不走应用内进度面板
+     本站 /api/ 开头的地址（下载代理）原样交给浏览器；外站直链才套一层 /api/dl 补文件名 */
+  const isLocalApi = url.indexOf('/api/') === 0;
+  const target = isLocalApi
+    ? SERVER + url
+    : (abs.indexOf(SERVER + '/') === 0 ? abs : SERVER + '/api/dl?u=' + encodeURIComponent(abs) + '&name=' + encodeURIComponent(name));
   const a = document.createElement('a');
   a.href = target;
   a.download = name;

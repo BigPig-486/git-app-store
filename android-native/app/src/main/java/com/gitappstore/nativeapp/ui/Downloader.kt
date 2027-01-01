@@ -53,34 +53,87 @@ object Downloader {
     private val jobs = ConcurrentHashMap<String, Job>()
     private val lastTick = ConcurrentHashMap<String, Long>()
     private const val STALE_MS = 25_000L
-    private const val UA = "GitAppStore-Android/1.3"
 
+    /**
+     * 下载一律用浏览器 UA。应用宝 CDN 对「App 式 UA」更敏感，带浏览器 UA 至少能少挨一次挑战。
+     * 真正的挑战由 ChallengeSolver 用 WebView 跑脚本解决。
+     */
+    private const val UA = ChallengeSolver.BROWSER_UA
+
+    /** 不是安装包（拿到的是 CDN 的挑战页 / 错误页）：换下一个来源再试，不要当失败弹给用户。 */
+    private class NotInstallerException(message: String) : IOException(message)
+
+    /**
+     * 开始下载一个商店应用。
+     *
+     * 关键变化（1.4.1）：
+     * 1. 服务端解析出来的候选链接全部留着当备用源，某一条被 CDN 拦截就换下一条，不再死磕第一条。
+     * 2. 真正下到的文件必须是 zip/APK（头 4 字节 50 4B 03 04），不是就当被拦，触发 Cookie 重试。
+     */
     fun startApp(app: AppItem) {
         if (isBusy(app.id)) return
         launchJob(app.id) {
-            var url = app.downloadUrl
-            var fileName = app.name
-            val needsResolve = app.type == "store" || url.isBlank() || url.contains("/api/store/apk")
+            val candidates = ArrayList<Pair<String, String>>()
+            val needsResolve = app.type == "store" || app.downloadUrl.isBlank() || app.downloadUrl.contains("/api/store/apk")
             if (needsResolve) {
                 val links = Api.storeApk(app.id)
                 val pkg = app.packageName
-                val picked = links.firstOrNull { pkg.isNotBlank() && it.second.startsWith(pkg, ignoreCase = true) }
-                    ?: links.firstOrNull { it.first.startsWith("https://") }
-                    ?: links.firstOrNull()
-                url = picked?.first.orEmpty()
-                if (picked != null && picked.second.isNotBlank()) fileName = picked.second
+                /* 包名对得上的排前面，其余留作兜底 */
+                val exact = links.filter { pkg.isNotBlank() && it.second.startsWith(pkg, ignoreCase = true) }
+                candidates += exact
+                candidates += links.filter { it !in exact }
+            } else {
+                candidates += app.downloadUrl to app.name
             }
-            if (url.isBlank()) throw IllegalStateException("没有解析到官方安装包直链，可点「官网下载」")
-            val file = fetch(app.id, url, fileName)
-            installNow(app, file)
+            if (candidates.isEmpty()) throw IllegalStateException("没有解析到官方安装包直链，可点「官网下载」")
+
+            var lastErr: Throwable? = null
+            /* 先试最匹配的那条官方直链：直接连 CDN，速度最快 */
+            val first = candidates.first()
+            if (first.first.isNotBlank()) {
+                try {
+                    val file = fetch(app.id, first.first, first.second.ifBlank { app.name }, expectApk = true)
+                    installNow(app, file)
+                    return@launchJob
+                } catch (e: NotInstallerException) {
+                    lastErr = e
+                    setState(app.id, DlState.Running(0f, 0L, 0L))
+                }
+            }
+            /* 直链被 CDN 拦住、或本机 WebView 解不了挑战：让服务端代下（它已经会跑那段挑战脚本），
+               虽然要过一遍服务器带宽，但保证能拿到真包而不是一个网页 */
+            if (needsResolve) {
+                val proxy = Api.BASE + "/api/store/download?id=" + java.net.URLEncoder.encode(app.id, "UTF-8")
+                try {
+                    val file = fetch(app.id, proxy, app.name + ".apk", expectApk = true)
+                    installNow(app, file)
+                    return@launchJob
+                } catch (e: Throwable) {
+                    lastErr = e
+                }
+            } else {
+                /* 非商店应用（GitHub 资产等）：按顺序把剩下的来源试一遍 */
+                for (url in candidates.drop(1).take(3).map { it.first }) {
+                    if (url.isBlank()) continue
+                    try {
+                        val file = fetch(app.id, url, app.name, expectApk = true)
+                        installNow(app, file)
+                        return@launchJob
+                    } catch (e: Throwable) {
+                        lastErr = e
+                    }
+                }
+            }
+            throw lastErr ?: IOException("所有下载来源都没给出安装包，稍后重试或点「官网下载」")
         }
     }
 
-    /** 详情页里 GitHub Release 的某个资产。 */
+    /** 详情页里 GitHub Release 的某个资产（.apk / .exe / .zip 都有可能）。 */
     fun start(appId: String, url: String, fileName: String) {
         if (isBusy(appId)) return
         launchJob(appId) {
-            val file = fetch(appId, url, fileName.removeSuffix(".apk"))
+            val isApk = fileName.endsWith(".apk", ignoreCase = true) || url.contains(".apk", ignoreCase = true)
+            val file = fetch(appId, url, fileName, expectApk = isApk)
             setState(appId, DlState.Done(file))
         }
     }
@@ -174,26 +227,77 @@ object Downloader {
         }
     }
 
-    private suspend fun fetch(appId: String, url: String, name: String): File = withContext(Dispatchers.IO) {
+    /** 发一个下载请求。cookie 非空时带上（CDN 挑战通过后拿到的通行证）。 */
+    private fun openApk(url: String, cookie: String? = null): okhttp3.Response {
+        val b: Request.Builder = Request.Builder()
+            .url(url)
+            .header("User-Agent", UA)
+            .header("Accept", "*/*")
+            .header("Accept-Language", "zh-CN,zh;q=0.9")
+        if (!cookie.isNullOrBlank()) b.header("Cookie", cookie)
+        return App.dlHttp.newCall(b.build()).execute()
+    }
+
+    /**
+     * 判断这次响应到底是不是安装包。
+     * CDN 挑战页是 text/html + 首字节 `<`，以前就是它被当成 APK 存下来导致「装不上」。
+     */
+    private fun isInstaller(resp: okhttp3.Response): Boolean {
+        if (!resp.isSuccessful) return false
+        val ct: String = resp.header("Content-Type").orEmpty()
+        if (ct.contains("text/html", true) || ct.contains("application/json", true)) return false
+        val magic: ByteArray = runCatching { resp.peekBody(8L).bytes() }.getOrNull() ?: return false
+        // APK 就是 zip：头两个字节是 50 4B ('P' 'K')
+        if (magic.size < 2) return false
+        return magic[0] == 0x50.toByte() && magic[1] == 0x4B.toByte()
+    }
+
+    private suspend fun fetch(
+        appId: String,
+        url: String,
+        name: String,
+        expectApk: Boolean
+    ): File = withContext(Dispatchers.IO) {
         val baseDir = App.ctx.getExternalFilesDir(null) ?: App.ctx.filesDir
         val dir = File(baseDir, "apk").apply { mkdirs() }
         val safe = name.ifBlank { "app.apk" }
             .replace(Regex("[^\\w.\\-\\u4e00-\\u9fa5]"), "_")
-            .let { if (it.endsWith(".apk", true)) it else "$it.apk" }
+            .let { if (it.endsWith(".apk", true) || !expectApk) it else "$it.apk" }
         val out = File(dir, safe)
         if (out.exists()) out.delete()
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", UA)
-            .header("Accept", "*/*")
-            .build()
-        App.http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("服务器返回 HTTP ${resp.code}")
-            val total = resp.body?.contentLength() ?: -1L
-            val body = resp.body ?: throw IOException("服务器没有返回内容")
+
+        var resp: okhttp3.Response = openApk(url)
+        if (expectApk && !isInstaller(resp)) {
+            /* 只有「返回网页」这一种情况才值得解挑战；服务器报错就直接把错误抛出去 */
+            val code = resp.code
+            val contentType: String = resp.header("Content-Type").orEmpty()
+            resp.close()
+            if (!contentType.contains("text/html", true)) {
+                throw NotInstallerException("下载源没有给安装包（HTTP $code）")
+            }
+            /* 被 CDN 挑战：先看有没有解过的 Cookie，没有再让隐藏 WebView 跑一遍挑战脚本 */
+            var cookie = ChallengeSolver.cachedCookie(url)
+            if (cookie.isNullOrBlank()) {
+                setState(appId, DlState.Running(0f, 0L, 0L))
+                cookie = ChallengeSolver.solve(url)
+            }
+            if (cookie.isNullOrBlank()) {
+                throw NotInstallerException("下载源返回的是拦截网页而不是安装包")
+            }
+            resp = openApk(url, cookie)
+            if (!isInstaller(resp)) {
+                resp.close()
+                throw NotInstallerException("带上通行证后下载源仍然只返回了网页")
+            }
+        }
+
+        resp.use { r ->
+            if (!r.isSuccessful) throw IOException("服务器返回 HTTP ${r.code}")
+            val total = r.body?.contentLength() ?: -1L
+            val body = r.body ?: throw IOException("服务器没有返回内容")
             body.byteStream().use { input ->
                 out.outputStream().use { os ->
-                    val buf = ByteArray(96 * 1024)
+                    val buf = ByteArray(128 * 1024)
                     var sum = 0L
                     var lastEmit = 0L
                     while (true) {
@@ -213,9 +317,22 @@ object Downloader {
             }
         }
         if (out.length() <= 0L) throw IOException("下载到的文件是空的，可能是服务器拒绝了请求")
+        if (expectApk && !looksLikeApkFile(out)) {
+            out.delete()
+            throw NotInstallerException("下载下来的不是安装包（可能是 CDN 拦截页）")
+        }
         setState(appId, DlState.Running(1f, out.length(), out.length()))
         out
     }
+
+    /** 落盘后再核一次 zip 签名，防止半路被塞了 HTML。 */
+    private fun looksLikeApkFile(f: File): Boolean = runCatching {
+        f.inputStream().use { ins ->
+            val head = ByteArray(4)
+            if (ins.read(head) < 4) return@use false
+            head[0] == 0x50.toByte() && head[1] == 0x4B.toByte()
+        }
+    }.getOrDefault(false)
 
     fun install(file: File) {
         val ctx = App.ctx
