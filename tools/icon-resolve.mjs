@@ -2,7 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const PROJ = 'C:\\Users\\DVD\\Doubao\\chats\\2026-12-31\\new-chat\\git-app-store';
+import { fileURLToPath } from 'node:url';
+
+const PROJ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ghSrc = fs.readFileSync(path.join(PROJ, 'server/lib/github.js'), 'utf8');
 const fulls = [...ghSrc.matchAll(/full:\s*'([^']+)'/g)].map((m) => m[1]);
 const seedByFull = {};

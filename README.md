@@ -170,15 +170,17 @@ node server.js              # 默认 0.0.0.0:2041
 
 ### 2. 邮箱验证码（163 SMTP）
 
-已在 `server/lib/db.js` 的默认设置里预置本次使用的账号：
+发信配置不写死在代码里，按下面任选一种方式提供：
 
-| 项 | 值 |
+| 方式 | 做法 |
 |---|---|
-| SMTP | `smtp.163.com`，端口 `465`（SSL） |
-| 发信账号 | `your-account@163.com` |
-| 授权码 | `YOUR_163_SMTP_AUTH_CODE`（IMAP/SMTP 授权码，非登录密码） |
+| 环境变量 | `SMTP_USER=你的邮箱@163.com`、`SMTP_PASS=你的IMAP/SMTP授权码` |
+| 后台设置 | 第一个注册的账号自动成为管理员，进后台「设置 → 邮件」填账号与授权码 |
+| db.json | `server/data/db.json` 的 `settings.mail`（该文件不入库） |
 
-> 建议：把这个授权码当成密码对待；换自己的邮箱时改后台「设置 → 邮件」即可，无需改代码。邮件标题固定 `Your verification code`，正文中英文双语（含 10 分钟有效期说明）。
+默认走 `smtp.163.com`，端口 `465`（SSL）。邮件标题固定 `Your verification code`，正文中英文双语（含 10 分钟有效期说明）。
+
+> 授权码在 163 邮箱里单独生成，等同于密码：只放在本地 `db.json` / 环境变量里，别提交到仓库。换自己的邮箱时改后台「设置 → 邮件」即可，无需改代码。
 
 ### 3. 手机版（APK）
 
@@ -234,8 +236,7 @@ tunnels:
     addr: 2041
 ```
 
-- 隧道在线时公网地址即 `https://your-server.example.com`（已写入 APK、Electron 默认值）
-- 免费版域名可能变化：换域名后改三处即可 —— `server/server.js` 的 `BASE`（或启动时 `PUBLIC_BASE=`）、安卓 `MainActivity.SERVER_URL`、`desktop/main.js` 的 `SERVER_URL`（构建脚本支持 `-Server` / `GAS_SERVER` 覆盖）
+- 隧道建好后拿到的公网地址，填到这三处（三端就连得上了）：`server/server.js` 的 `BASE`（或启动时 `PUBLIC_BASE=`）、安卓 `MainActivity.SERVER_URL`、`desktop/main.js` 的 `SERVER_URL`（构建脚本支持 `-Server` / `GAS_SERVER` 覆盖）
 
 ---
 
