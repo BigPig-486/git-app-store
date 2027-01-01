@@ -29,6 +29,10 @@ sealed interface DlState {
     data object Idle : DlState
     /** progress < 0 表示服务器没给 Content-Length，进度不确定 */
     data class Running(val progress: Float, val bytes: Long, val total: Long) : DlState
+    /** 静默安装中：silent=true 表示走 Shizuku，全程没有系统安装界面 */
+    data class Installing(val progress: Float, val silent: Boolean) : DlState
+    /** 已装好，可以直接打开 */
+    data class Installed(val packageName: String) : DlState
     data class Done(val file: File) : DlState
     data class Failed(val msg: String) : DlState
 }
@@ -68,8 +72,7 @@ object Downloader {
             }
             if (url.isBlank()) throw IllegalStateException("没有解析到官方安装包直链，可点「官网下载」")
             val file = fetch(app.id, url, fileName)
-            trySilentInstall(app, file)
-            setState(app.id, DlState.Done(file))
+            installNow(app, file)
         }
     }
 
@@ -129,12 +132,46 @@ object Downloader {
         else -> e.message?.takeIf { it.isNotBlank() } ?: (e.javaClass.simpleName + " 下载失败")
     }
 
-    /** 已经在设置里手动勾选过、且 Shizuku 可用的应用 → 直接静默安装。 */
-    private suspend fun trySilentInstall(app: AppItem, file: File): Boolean = withContext(Dispatchers.IO) {
-        val pkg = app.packageName
-        if (Store.shizukuEnabled && pkg.isNotBlank() && Store.isShizukuAllowed(pkg) && ShizukuHelper.ready()) {
-            ShizukuHelper.install(file.absolutePath)
-        } else false
+    /**
+     * 下载完成后的安装动作。
+     * 静默安装开着、且 Shizuku 已就绪 → 直接以 shell 身份装完，全程不弹系统安装界面，
+     * 安装进度实时回填到列表与详情页；否则退回系统安装器，让用户点「安装」。
+     */
+    private suspend fun installNow(app: AppItem, file: File) {
+        val silent = Store.shizukuEnabled && ShizukuHelper.ready()
+        if (!silent) {
+            setState(app.id, DlState.Done(file))
+            return
+        }
+        setState(app.id, DlState.Installing(0f, true))
+        val res = withContext(Dispatchers.IO) {
+            ShizukuHelper.installStreaming(file) { p ->
+                postState(app.id, DlState.Installing(p, true))
+            }
+        }
+        if (res.ok) {
+            setState(app.id, DlState.Installed(app.packageName))
+        } else {
+            setState(app.id, DlState.Failed("静默安装失败：" + res.message))
+        }
+    }
+
+    /** 静默安装成功后可点「打开」。 */
+    fun open(pkg: String): Boolean {
+        if (pkg.isBlank()) return false
+        return runCatching {
+            val it = App.ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            App.ctx.startActivity(it)
+            true
+        }.getOrDefault(false)
+    }
+
+    /** 从后台线程把状态写回主线程（安装进度回调是从 IO 线程来的）。 */
+    private fun postState(id: String, st: DlState) {
+        runCatching {
+            android.os.Handler(android.os.Looper.getMainLooper()).post { states[id] = st }
+        }
     }
 
     private suspend fun fetch(appId: String, url: String, name: String): File = withContext(Dispatchers.IO) {

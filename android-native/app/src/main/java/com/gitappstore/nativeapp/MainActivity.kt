@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -49,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gitappstore.nativeapp.data.AppItem
@@ -88,6 +90,18 @@ sealed interface Route {
     data object Updates : Route
 }
 
+// 页面层级：数字越大越深，用来判断这次是「进入」还是「返回」，动画方向才不会反
+private fun Route.depth(): Int = when (this) {
+    is Route.Root -> 0
+    is Route.Detail -> 1
+    is Route.Settings -> 1
+    is Route.Updates -> 1
+    is Route.Browser -> 2
+}
+
+// Material 3 Expressive 的空间弹簧：会略微过冲，不做匀速
+private val spatialSpring = spring<IntOffset>(dampingRatio = 0.8f, stiffness = 380f)
+
 @Composable
 fun AppRoot() {
     var booted by remember { mutableStateOf(false) }
@@ -109,10 +123,14 @@ fun AppRoot() {
             AnimatedContent(
                 targetState = route,
                 transitionSpec = {
-                    val forward = targetState !is Route.Root
-                    val enter = slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { if (forward) it / 7 else -it / 7 } + fadeIn(tween(220))
-                    val exit = slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { if (forward) -it / 12 else it / 12 } + fadeOut(tween(180))
-                    enter togetherWith exit
+                    val forward = targetState.depth() >= initialState.depth() || initialState is Route.Root
+                    if (forward) {
+                        (slideInHorizontally(spatialSpring) { it / 6 } + fadeIn(tween(220))) togetherWith
+                            (slideOutHorizontally(spatialSpring) { -it / 12 } + fadeOut(tween(160)))
+                    } else {
+                        (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 16 } + fadeIn(tween(200))) togetherWith
+                            (slideOutHorizontally(spatialSpring) { it / 6 } + fadeOut(tween(180)))
+                    }
                 },
                 label = "route",
             ) { r ->
@@ -144,18 +162,28 @@ fun AppRoot() {
                         },
                     ) { pad ->
                         Box(Modifier.padding(pad)) {
-                            when (tab) {
-                                0 -> HomeScreen(
-                                    onOpen = { app -> route = Route.Detail(app.id) },
-                                    onSearch = { tab = 1 },
-                                )
-                                1 -> SearchScreen(onOpen = { app -> route = Route.Detail(app.id) })
-                                2 -> com.gitappstore.nativeapp.ui.screens.FavoritesScreen(onOpen = { app -> route = Route.Detail(app.id) })
-                                else -> MineScreen(
-                                    onOpen = { app -> route = Route.Detail(app.id) },
-                                    onSettings = { route = Route.Settings },
-                                    onOpenUpdates = { route = Route.Updates },
-                                )
+                            AnimatedContent(
+                                targetState = tab,
+                                transitionSpec = {
+                                    val dir = if (targetState > initialState) 1 else -1
+                                    (slideInHorizontally(spatialSpring) { it * dir } + fadeIn(tween(200))) togetherWith
+                                        (slideOutHorizontally(spatialSpring) { -it * dir } + fadeOut(tween(160)))
+                                },
+                                label = "tab",
+                            ) { t ->
+                                when (t) {
+                                    0 -> HomeScreen(
+                                        onOpen = { app -> route = Route.Detail(app.id) },
+                                        onSearch = { tab = 1 },
+                                    )
+                                    1 -> SearchScreen(onOpen = { app -> route = Route.Detail(app.id) })
+                                    2 -> com.gitappstore.nativeapp.ui.screens.FavoritesScreen(onOpen = { app -> route = Route.Detail(app.id) })
+                                    else -> MineScreen(
+                                        onOpen = { app -> route = Route.Detail(app.id) },
+                                        onSettings = { route = Route.Settings },
+                                        onOpenUpdates = { route = Route.Updates },
+                                    )
+                                }
                             }
                         }
                     }

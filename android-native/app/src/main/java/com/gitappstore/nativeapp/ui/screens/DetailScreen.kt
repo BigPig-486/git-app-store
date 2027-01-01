@@ -56,6 +56,7 @@ import com.gitappstore.nativeapp.data.Review
 import com.gitappstore.nativeapp.data.Store
 import com.gitappstore.nativeapp.ui.AppIcon
 import com.gitappstore.nativeapp.ui.DlState
+import com.gitappstore.nativeapp.ui.pressable
 import com.gitappstore.nativeapp.ui.Downloader
 import com.gitappstore.nativeapp.ui.EmptyState
 import com.gitappstore.nativeapp.ui.RoundedL
@@ -243,7 +244,7 @@ fun DetailScreen(appId: String, onBack: () -> Unit, onOpenSource: (String, Strin
                             }
                             if (r.downloadUrl.isNotBlank()) {
                                 Downloader.states[a.id + r.tag]
-                                Box(Modifier.clickable { Downloader.start(a.id + r.tag, r.downloadUrl, "${a.name}-${r.tag}.apk") }) {
+                                Box(Modifier.pressable { Downloader.start(a.id + r.tag, r.downloadUrl, "${a.name}-${r.tag}.apk") }) {
                                     Text("下载", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                                 }
                             }
@@ -353,6 +354,29 @@ private fun DownloadBlock(a: AppItem, onOpenSource: (String, String) -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+        }
+        is DlState.Installing -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                WavyProgressRing(st.progress.coerceAtLeast(0f), size = 72, thickness = 7f)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        if (st.silent) "静默安装中 ${(st.progress * 100).toInt()}%" else "安装中…",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        if (st.silent) "由 Shizuku 直接安装，不会弹出系统安装界面" else "请在系统安装器里确认",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        is DlState.Installed -> {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = { Downloader.open(st.packageName) }, shape = RoundedCornerShape(50)) { Text("打开应用") }
+                OutlinedButton(onClick = { Downloader.startApp(a) }, shape = RoundedCornerShape(50)) { Text("重新安装") }
             }
         }
         is DlState.Done -> {

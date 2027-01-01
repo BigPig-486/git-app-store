@@ -114,11 +114,11 @@ function customApps(base) {
     {
       id: 'custom:git-app-store-android', type: 'custom', name: 'Git App-Store', developer: 'Git App-Store 团队',
       description: '本商店的安卓客户端：浏览 GitHub 开源应用、检测更新、评分评论、内置浏览器查看开源地址，支持图片与视频评论。',
-      category: '工具', color: '#7A5900', platform: ['android'], version: '1.3.3', packageName: 'com.gitappstore.nativeapp',
-      downloadUrl: '/downloads/GitAppStore-1.3.3.apk', size: 11144836, featured: true, license: 'Apache-2.0',
+      category: '工具', color: '#7A5900', platform: ['android'], version: '1.4.0', packageName: 'com.gitappstore.nativeapp',
+      downloadUrl: '/downloads/GitAppStore-1.4.0.apk', size: 11154596, featured: true, license: 'Apache-2.0',
       icon: '/icon.svg', shots: ['/shots/mobile-home.png', '/shots/mobile-detail.png', '/shots/mobile-settings.png'],
       sourceUrl: 'https://github.com/BigPig-486/git-app-store',
-      changelog: '1.3.3：修复商店应用下载解析错包（抖音下成应用宝）与「点了下载没反应」，进度环可点取消、无大小也能显示进度；首页在架应用数改为双向兜底，不再显示「—」。'
+      changelog: '1.4.0：Shizuku 静默安装正式接通——开开关重启一次后，点下载直接以 shell 身份装完，不弹系统安装界面；列表与详情页都能看到安装进度，装好显示「打开」。同时按 komi-store 的动效规格重做转场（方向性滑动 + 弹簧回弹），点按改为缩放反馈、不再出现蓝色高亮。'
     },
     {
       id: 'custom:git-app-store-windows', type: 'custom', name: 'Git App-Store 电脑版', developer: 'Git App-Store 团队',

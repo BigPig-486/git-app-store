@@ -46,6 +46,7 @@ import com.gitappstore.nativeapp.ui.EmptyState
 import com.gitappstore.nativeapp.ui.FeatureCard
 import com.gitappstore.nativeapp.ui.RoundedFull
 import com.gitappstore.nativeapp.ui.SectionHeader
+import com.gitappstore.nativeapp.ui.pressable
 
 private data class HomeData(
     val loading: Boolean = true,
@@ -105,7 +106,7 @@ fun HomeScreen(onOpen: (AppItem) -> Unit, onSearch: () -> Unit) {
                     Spacer(Modifier.height(15.dp))
                     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                         Row(
-                            Modifier.clickable { onSearch() }.padding(horizontal = 16.dp, vertical = 10.dp),
+                            Modifier.pressable { onSearch() }.padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(Icons.Filled.Search, null, modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -127,7 +128,7 @@ fun HomeScreen(onOpen: (AppItem) -> Unit, onSearch: () -> Unit) {
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.clickable { tab = key },
+                        modifier = Modifier.pressable { tab = key },
                     ) {
                         Text(
                             label, Modifier.padding(horizontal = 12.dp, vertical = 7.dp),

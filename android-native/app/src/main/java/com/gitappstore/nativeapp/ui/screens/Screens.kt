@@ -75,6 +75,7 @@ import com.gitappstore.nativeapp.ui.RoundedFull
 import com.gitappstore.nativeapp.ui.RoundedXL
 import com.gitappstore.nativeapp.ui.SectionHeader
 import com.gitappstore.nativeapp.ui.ShizukuHelper
+import com.gitappstore.nativeapp.ui.pressable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -348,7 +349,7 @@ fun EditProfileDialog(onDismiss: () -> Unit, onSaved: () -> Unit) {
 @Composable
 private fun MineRow(title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 12.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().pressable { onClick() }.padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
@@ -401,7 +402,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         Surface(
                             shape = RoundedCornerShape(50),
                             color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier.clickable { Store.applyFontScale(v) },
+                            modifier = Modifier.pressable { Store.applyFontScale(v) },
                         ) {
                             Text(
                                 label, Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
@@ -426,18 +427,19 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text("Shizuku 静默安装", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            when {
-                                !ShizukuHelper.ENABLED -> "排查启动闪退期间暂时关闭，先在系统安装器里安装"
-                                !ShizukuHelper.shizukuInstalled() -> "未安装 Shizuku：装上后才能静默安装"
-                                !ShizukuHelper.available() -> "Shizuku 已安装但服务未运行，请先启动 Shizuku"
-                                !ShizukuHelper.granted() -> "Shizuku 已就绪，点下方按钮授权本应用"
-                                else -> "Shizuku 已授权 v${installed.ifBlank { "?" }}"
-                            },
+                            ShizukuHelper.statusText(),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(checked = Store.shizukuEnabled, onCheckedChange = { Store.applyShizuku(it) })
+                    Switch(
+                        checked = Store.shizukuEnabled,
+                        onCheckedChange = { on ->
+                            Store.applyShizuku(on)
+                            if (on) ShizukuHelper.enableProvider() else ShizukuHelper.disableProvider()
+                            shizukuRefresh++
+                        },
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -455,7 +457,11 @@ fun SettingsScreen(onBack: () -> Unit) {
                             },
                             shape = RoundedCornerShape(50),
                         ) { Text("下载 Shizuku") }
-                    } else if (!ShizukuHelper.granted()) {
+                    } else if (ShizukuHelper.needsRestart()) {
+                        OutlinedButton(onClick = { ShizukuHelper.restartApp() }, shape = RoundedCornerShape(50)) {
+                            Text("重启应用生效")
+                        }
+                    } else if (ShizukuHelper.available() && !ShizukuHelper.granted()) {
                         OutlinedButton(
                             onClick = {
                                 ShizukuHelper.requestPermission()
@@ -463,14 +469,15 @@ fun SettingsScreen(onBack: () -> Unit) {
                             },
                             shape = RoundedCornerShape(50),
                         ) { Text("授权") }
-                    }
-                    OutlinedButton(onClick = { showShizukuPicker = true }, shape = RoundedCornerShape(50)) {
-                        Text("允许静默安装的应用（${Store.shizukuAllowed.size}）")
+                    } else if (ShizukuHelper.ready()) {
+                        OutlinedButton(onClick = { shizukuRefresh++ }, shape = RoundedCornerShape(50)) {
+                            Text("已就绪")
+                        }
                     }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "需要在 Shizuku 里手动勾选本应用授权，再在这里勾选允许静默安装的应用。",
+                    "打开开关后重启一次应用，再在 Shizuku 里允许本应用：之后在首页列表或详情页点下载，会直接静默装好，全程不弹系统安装界面，安装进度就在那个进度环上。",
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -508,7 +515,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             Column(Modifier.padding(14.dp)) {
                 Text("关于", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
-                Text("Git App-Store 1.3.3 · 原生安卓（Kotlin + Jetpack Compose）", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Git App-Store 1.4.0 · 原生安卓（Kotlin + Jetpack Compose）", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("开源协议 Apache-2.0", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

@@ -1,6 +1,8 @@
 package com.gitappstore.nativeapp.ui
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -32,8 +34,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -251,7 +258,7 @@ fun SectionHeader(title: String, action: String? = null, onAction: (() -> Unit)?
             Text(
                 action, style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable { onAction() },
+                modifier = Modifier.pressable { onAction() },
             )
         }
     }
@@ -309,21 +316,56 @@ private fun LetterTile(app: AppItem, brand: Color, size: Int) {
     }
 }
 
-/** 列表卡片右侧的下载 / 进度 / 安装按钮（不点进详情就能直接下）。 */
+/**
+ * 按压反馈：按下缩到 0.97、松开弹回，并且不带 ripple。
+ * 用 indication = null 是为了点按时不出现任何蓝色高亮/水波纹（用户明确不要那种蓝块）。
+ */
+fun Modifier.pressable(onClick: () -> Unit): Modifier = composed {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 800f),
+        label = "press",
+    )
+    this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }.clickable(interactionSource = src, indication = null, onClick = onClick)
+}
+
 @Composable
 fun DownloadChip(app: AppItem, modifier: Modifier = Modifier) {
     val st = Downloader.states[app.id]
     when (st) {
         is DlState.Running -> {
-            Box(modifier.clickable { Downloader.cancel(app.id) }, contentAlignment = Alignment.Center) {
+            Box(modifier.pressable { Downloader.cancel(app.id) }, contentAlignment = Alignment.Center) {
                 ProgressRing(st.progress, size = 40)
+            }
+        }
+        is DlState.Installing -> {
+            Box(modifier, contentAlignment = Alignment.Center) {
+                ProgressRing(if (st.silent) st.progress else -1f, size = 40)
+            }
+        }
+        is DlState.Installed -> {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = modifier.pressable { if (!Downloader.open(st.packageName)) Downloader.startApp(app) },
+            ) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("打开", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1)
+                }
             }
         }
         is DlState.Done -> {
             Surface(
                 shape = RoundedCornerShape(50),
                 color = MaterialTheme.colorScheme.primary,
-                modifier = modifier.clickable { Downloader.install(st.file) },
+                modifier = modifier.pressable { Downloader.install(st.file) },
             ) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(14.dp))
@@ -336,7 +378,7 @@ fun DownloadChip(app: AppItem, modifier: Modifier = Modifier) {
             Surface(
                 shape = RoundedCornerShape(50),
                 color = MaterialTheme.colorScheme.errorContainer,
-                modifier = modifier.clickable { Downloader.startApp(app) },
+                modifier = modifier.pressable { Downloader.startApp(app) },
             ) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Download, null, tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(14.dp))
@@ -349,7 +391,7 @@ fun DownloadChip(app: AppItem, modifier: Modifier = Modifier) {
             Surface(
                 shape = RoundedCornerShape(50),
                 color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = modifier.clickable { Downloader.startApp(app) },
+                modifier = modifier.pressable { Downloader.startApp(app) },
             ) {
                 Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Download, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(15.dp))
@@ -366,7 +408,7 @@ fun AppRow(app: AppItem, showDownload: Boolean = true, onClick: () -> Unit) {
     Surface(
         shape = RoundedXL,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable { onClick() },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).pressable { onClick() },
     ) {
         Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
             AppIcon(app, 56)
@@ -431,7 +473,7 @@ fun FeatureCard(app: AppItem, onClick: () -> Unit, modifier: Modifier = Modifier
     Surface(
         shape = RoundedFull,
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-        modifier = modifier.width(226.dp).clickable { onClick() },
+        modifier = modifier.width(226.dp).pressable { onClick() },
     ) {
         Column(Modifier.padding(13.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -462,7 +504,7 @@ fun ChipRow(labels: List<String>, selected: String, onSelect: (String) -> Unit) 
             Surface(
                 shape = RoundedCornerShape(50),
                 color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.clickable { onSelect(c) },
+                modifier = Modifier.pressable { onSelect(c) },
             ) {
                 Text(
                     c,
