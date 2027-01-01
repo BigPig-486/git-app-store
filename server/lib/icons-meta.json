@@ -1,0 +1,658 @@
+{
+ "rustdesk/rustdesk": {
+  "url": "https://gcore.jsdelivr.net/gh/rustdesk/rustdesk@master/flutter/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "flutter/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "KeePassXC/KeePassXC": {
+  "url": "https://cdn.simpleicons.org/keepassxc",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "localsend/localsend": {
+  "url": "https://gcore.jsdelivr.net/gh/localsend/localsend@main/app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "jgraph/drawio-desktop": {
+  "url": "https://gcore.jsdelivr.net/gh/jgraph/drawio-desktop@dev/build/icon.svg",
+  "src": "repo",
+  "path": "build/icon.svg"
+ },
+ "audacity/audacity": {
+  "src": "repo",
+  "path": "au3/win/audacity.ico",
+  "branch": "master",
+  "score": 15
+ },
+ "obsproject/obs-studio": {
+  "src": "repo",
+  "path": "cmake/bundle/windows/obs-studio.ico",
+  "branch": "master",
+  "score": 14
+ },
+ "transmission/transmission": {
+  "url": "https://gcore.jsdelivr.net/gh/transmission/transmission@main/icon.png",
+  "src": "repo",
+  "path": "icon.png"
+ },
+ "qBittorrent/qBittorrent": {
+  "url": "https://gcore.jsdelivr.net/gh/qBittorrent/qBittorrent@master/src/icons/qbittorrent.ico",
+  "src": "repo",
+  "path": "src/icons/qbittorrent.ico"
+ },
+ "ShareX/ShareX": {
+  "url": "https://cdn.simpleicons.org/sharex",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "bitwarden/clients": {
+  "src": "repo",
+  "path": "apps/desktop/resources/icon.png",
+  "branch": "main",
+  "score": 16
+ },
+ "VSCodium/vscodium": {
+  "url": "https://cdn.simpleicons.org/vscodium",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "alacritty/alacritty": {
+  "src": "repo",
+  "path": "alacritty/windows/alacritty.ico",
+  "branch": "master",
+  "score": 15
+ },
+ "notepad-plus-plus/notepad-plus-plus": {
+  "url": "https://cdn.simpleicons.org/notepadplusplus",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "neovim/neovim": {
+  "src": "repo",
+  "path": "runtime/neovim.ico",
+  "branch": "master",
+  "score": 16
+ },
+ "SumatraPDF/SumatraPDF": {
+  "url": "https://cdn.simpleicons.org/github",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "handbrake/HandBrake": {
+  "src": "manual",
+  "path": "https://cdn.simpleicons.org/handbrake"
+ },
+ "microsoft/PowerToys": {
+  "url": "https://gcore.jsdelivr.net/gh/microsoft/PowerToys@main/installer/PowerToysSetupVNext/Images/logo.png",
+  "src": "repo-weak",
+  "path": "installer/PowerToysSetupVNext/Images/logo.png"
+ },
+ "flameshot-org/flameshot": {
+  "url": "https://gcore.jsdelivr.net/gh/flameshot-org/flameshot@master/data/img/app/flameshot.ico",
+  "src": "repo-weak",
+  "path": "data/img/app/flameshot.ico"
+ },
+ "dbeaver/dbeaver": {
+  "url": "https://cdn.simpleicons.org/dbeaver",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "inkscape/inkscape": {
+  "url": "https://cdn.simpleicons.org/inkscape",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "Krita/Krita": {
+  "url": "https://cdn.simpleicons.org/krita",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "hluk/CopyQ": {
+  "url": "https://gcore.jsdelivr.net/gh/hluk/CopyQ@master/src/images/icon.svg",
+  "src": "repo",
+  "path": "src/images/icon.svg"
+ },
+ "TeamNewPipe/NewPipe": {
+  "url": "https://gcore.jsdelivr.net/gh/TeamNewPipe/NewPipe@dev/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "AntennaPod/AntennaPod": {
+  "url": "https://gcore.jsdelivr.net/gh/AntennaPod/AntennaPod@develop/ui/common/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "ui/common/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "zulip/zulip-desktop": {
+  "url": "https://gcore.jsdelivr.net/gh/zulip/zulip-desktop@main/public/resources/Icon.png",
+  "src": "repo",
+  "path": "public/resources/Icon.png"
+ },
+ "blender/blender": {
+  "url": "https://cdn.simpleicons.org/blender",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "darktable-org/darktable": {
+  "url": "https://gcore.jsdelivr.net/gh/darktable-org/darktable@master/data/pixmaps/darktable.svg",
+  "src": "repo-weak",
+  "path": "data/pixmaps/darktable.svg"
+ },
+ "FossifyOrg/Calendar": {
+  "url": "https://gcore.jsdelivr.net/gh/FossifyOrg/Calendar@main/graphics/icon.svg",
+  "src": "repo",
+  "path": "graphics/icon.svg"
+ },
+ "Aegisub/Aegisub": {
+  "url": "https://gcore.jsdelivr.net/gh/Aegisub/Aegisub@master/docs/specs/as5/aegisub.png",
+  "src": "repo-weak",
+  "path": "docs/specs/as5/aegisub.png"
+ },
+ "markusfisch/BinaryEye": {
+  "url": "https://gcore.jsdelivr.net/gh/markusfisch/BinaryEye@master/app/src/debug/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "app/src/debug/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "helix-editor/helix": {
+  "src": "repo",
+  "path": "contrib/helix.png",
+  "branch": "master",
+  "score": 17
+ },
+ "everettjf/PocketNT": {
+  "src": "manual",
+  "path": "https://gcore.jsdelivr.net/gh/everettjf/PocketNT@main/site/static/icon-180.png"
+ },
+ "FreeCAD/FreeCAD": {
+  "src": "repo",
+  "path": "src/Main/icon.ico",
+  "branch": "main",
+  "score": 15
+ },
+ "weishu/iDroid": {
+  "src": "manual",
+  "path": "https://api.iconify.design/logos/android-icon.svg"
+ },
+ "NarYuki/Droidmony": {
+  "src": "manual",
+  "path": "https://gcore.jsdelivr.net/gh/NarYuki/Droidmony@main/harmony/AppScope/resources/base/media/app_icon.png"
+ },
+ "AndVM-Dev/AndVM": {
+  "src": "manual",
+  "path": "https://api.iconify.design/logos/android-icon.svg"
+ },
+ "wezterm/wezterm": {
+  "url": "https://cdn.simpleicons.org/wezterm",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "BurntSushi/ripgrep": {
+  "url": "https://cdn.simpleicons.org/github",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "sharkdp/bat": {
+  "url": "https://cdn.simpleicons.org/bat",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "zed-industries/zed": {
+  "src": "repo",
+  "path": "crates/zed/resources/app-icon.png",
+  "branch": "main",
+  "score": 16
+ },
+ "junegunn/fzf": {
+  "url": "https://cdn.simpleicons.org/github",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "beekeeper-studio/beekeeper-studio": {
+  "src": "repo",
+  "path": "apps/studio/src/shared/assets/logo.png",
+  "branch": "master",
+  "score": 12
+ },
+ "Eugeny/tabby": {
+  "url": "https://gcore.jsdelivr.net/gh/Eugeny/tabby@master/build/icons/icon.svg",
+  "src": "repo",
+  "path": "build/icons/icon.svg"
+ },
+ "sqlitebrowser/sqlitebrowser": {
+  "url": "https://gcore.jsdelivr.net/gh/sqlitebrowser/sqlitebrowser@master/src/icons/sqlitebrowser.png",
+  "src": "repo",
+  "path": "src/icons/sqlitebrowser.png"
+ },
+ "Kong/insomnia": {
+  "url": "https://cdn.simpleicons.org/insomnia",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "desktop/desktop": {
+  "url": "https://cdn.simpleicons.org/github",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "hoppscotch/hoppscotch": {
+  "url": "https://gcore.jsdelivr.net/gh/hoppscotch/hoppscotch@main/packages/hoppscotch-agent/src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "packages/hoppscotch-agent/src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "tailscale/tailscale": {
+  "src": "repo",
+  "path": "client/systray/tailscale.png",
+  "branch": "main",
+  "score": 16
+ },
+ "zerotier/ZeroTierOne": {
+  "url": "https://gcore.jsdelivr.net/gh/zerotier/ZeroTierOne@dev/artwork/AppIcon.png",
+  "src": "repo",
+  "path": "artwork/AppIcon.png"
+ },
+ "syncthing/syncthing": {
+  "src": "repo",
+  "path": "assets/logo-256.png",
+  "branch": "main",
+  "score": 17
+ },
+ "libreoffice/core": {
+  "url": "https://cdn.simpleicons.org/libreoffice",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "rclone/rclone": {
+  "url": "https://cdn.simpleicons.org/rclone",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "TranslucentTB/TranslucentTB": {
+  "url": "https://cdn.simpleicons.org/github",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "nextcloud/desktop": {
+  "url": "https://cdn.simpleicons.org/nextcloud",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "files-community/Files": {
+  "src": "repo",
+  "path": "src/Files.App/Assets/AppTiles/Dev/Logo.ico",
+  "branch": "main",
+  "score": 13
+ },
+ "netbirdio/netbird": {
+  "url": "https://gcore.jsdelivr.net/gh/netbirdio/netbird@main/client/ui/build/appicon.png",
+  "src": "repo-weak",
+  "path": "client/ui/build/appicon.png"
+ },
+ "ip7z/7zip": {
+  "url": "https://cdn.simpleicons.org/7zip",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "filebrowser/filebrowser": {
+  "url": "https://gcore.jsdelivr.net/gh/filebrowser/filebrowser@master/branding/icon.svg",
+  "src": "repo",
+  "path": "branding/icon.svg"
+ },
+ "Flow-Launcher/Flow.Launcher": {
+  "url": "https://gcore.jsdelivr.net/gh/Flow-Launcher/Flow.Launcher@dev/Artworks/Logo/logo.png",
+  "src": "repo-weak",
+  "path": "Artworks/Logo/logo.png"
+ },
+ "microsoft/terminal": {
+  "url": "https://gcore.jsdelivr.net/gh/microsoft/terminal@main/res/terminal.ico",
+  "src": "repo-weak",
+  "path": "res/terminal.ico"
+ },
+ "pbatard/rufus": {
+  "url": "https://gcore.jsdelivr.net/gh/pbatard/rufus@master/res/icons/rufus.ico",
+  "src": "repo",
+  "path": "res/icons/rufus.ico"
+ },
+ "microsoft/vscode": {
+  "src": "iconify:devicon",
+  "path": "https://api.iconify.design/devicon/vscode.svg"
+ },
+ "Open-Shell/Open-Shell-Menu": {
+  "src": "manual",
+  "path": "https://gcore.jsdelivr.net/gh/Open-Shell/Open-Shell-Menu@master/Src/Setup/OpenShell.ico"
+ },
+ "topjohnwu/Magisk": {
+  "url": "https://cdn.simpleicons.org/magisk",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "Genymobile/scrcpy": {
+  "url": "https://gcore.jsdelivr.net/gh/Genymobile/scrcpy@master/app/data/scrcpy.png",
+  "src": "repo-weak",
+  "path": "app/data/scrcpy.png"
+ },
+ "viarotel-org/escrcpy": {
+  "url": "https://gcore.jsdelivr.net/gh/viarotel-org/escrcpy@main/docs/public/images/logo.png",
+  "src": "repo-weak",
+  "path": "docs/public/images/logo.png"
+ },
+ "ventoy/Ventoy": {
+  "url": "https://gcore.jsdelivr.net/gh/ventoy/Ventoy@master/Ventoy2Disk/Ventoy2Disk/Res/ventoy.ico",
+  "src": "repo-weak",
+  "path": "Ventoy2Disk/Ventoy2Disk/Res/ventoy.ico"
+ },
+ "libre-tube/LibreTube": {
+  "url": "https://gcore.jsdelivr.net/gh/libre-tube/LibreTube@master/app/src/debug/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "app/src/debug/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "mpv-player/mpv": {
+  "url": "https://cdn.simpleicons.org/mpv",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "termux/termux-app": {
+  "url": "https://gcore.jsdelivr.net/gh/termux/termux-app@master/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "balena-io/etcher": {
+  "url": "https://gcore.jsdelivr.net/gh/balena-io/etcher@master/assets/icon.png",
+  "src": "repo",
+  "path": "assets/icon.png"
+ },
+ "AuroraOSS/AuroraStore": {
+  "url": "https://gcore.jsdelivr.net/gh/AuroraOSS/AuroraStore@master/app/src/debug/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "app/src/debug/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "jellyfin/jellyfin": {
+  "url": "https://cdn.simpleicons.org/jellyfin",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "kdenlive/kdenlive": {
+  "url": "https://cdn.simpleicons.org/kdenlive",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "KDE/kdeconnect-android": {
+  "url": "https://gcore.jsdelivr.net/gh/KDE/kdeconnect-android@master/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "IINA/iina": {
+  "url": "https://gcore.jsdelivr.net/gh/IINA/iina@develop/browser/Chrome_Open_In_IINA/icon.png",
+  "src": "repo",
+  "path": "browser/Chrome_Open_In_IINA/icon.png"
+ },
+ "LMMS/LMMS": {
+  "src": "repo",
+  "path": "data/themes/classic/icon.png",
+  "branch": "master",
+  "score": 16
+ },
+ "shotcut/shotcut": {
+  "url": "https://cdn.simpleicons.org/github",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "xbmc/xbmc": {
+  "url": "https://gcore.jsdelivr.net/gh/xbmc/xbmc@master/tools/android/packaging/media/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "tools/android/packaging/media/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "OpenShot/openshot-qt": {
+  "url": "https://gcore.jsdelivr.net/gh/OpenShot/openshot-qt@develop/images/openshot.png",
+  "src": "repo-weak",
+  "path": "images/openshot.png"
+ },
+ "yt-dlp/yt-dlp": {
+  "url": "https://gcore.jsdelivr.net/gh/yt-dlp/yt-dlp@master/devscripts/logo.ico",
+  "src": "repo-weak",
+  "path": "devscripts/logo.ico"
+ },
+ "videolan/vlc": {
+  "url": "https://gcore.jsdelivr.net/gh/videolan/vlc@master/share/icons/vlc.ico",
+  "src": "repo",
+  "path": "share/icons/vlc.ico"
+ },
+ "ffmpeg/ffmpeg": {
+  "url": "https://cdn.simpleicons.org/ffmpeg",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "musescore/MuseScore": {
+  "src": "manual",
+  "path": "https://cdn.simpleicons.org/musescore"
+ },
+ "Zettlr/Zettlr": {
+  "src": "repo",
+  "path": "resources/icons/icon.ico",
+  "branch": "master",
+  "score": 14
+ },
+ "logseq/logseq": {
+  "url": "https://gcore.jsdelivr.net/gh/logseq/logseq@master/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "Motrix/Motrix": {
+  "url": "https://cdn.simpleicons.org/github",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "marktext/marktext": {
+  "url": "https://gcore.jsdelivr.net/gh/marktext/marktext@develop/packages/desktop/static/icon.png",
+  "src": "repo-weak",
+  "path": "packages/desktop/static/icon.png"
+ },
+ "siyuan-note/siyuan": {
+  "url": "https://gcore.jsdelivr.net/gh/siyuan-note/siyuan@master/app/src/assets/icon.svg",
+  "src": "repo",
+  "path": "app/src/assets/icon.svg"
+ },
+ "aria2/aria2": {
+  "url": "https://api.iconify.design/selfhst/aria2.svg",
+  "src": "iconify:selfhst",
+  "path": ""
+ },
+ "anytypeio/anytype-ts": {
+  "url": "https://cdn.simpleicons.org/anytype",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "AppFlowy-IO/AppFlowy": {
+  "url": "https://gcore.jsdelivr.net/gh/AppFlowy-IO/AppFlowy@main/frontend/appflowy_flutter/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "frontend/appflowy_flutter/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "laurent22/joplin": {
+  "url": "https://gcore.jsdelivr.net/gh/laurent22/joplin@dev/packages/app-mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "packages/app-mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "excalidraw/excalidraw": {
+  "url": "https://cdn.simpleicons.org/excalidraw",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "toeverything/AFFiNE": {
+  "url": "https://gcore.jsdelivr.net/gh/toeverything/AFFiNE@canary/packages/frontend/apps/android/App/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp",
+  "src": "repo",
+  "path": "packages/frontend/apps/android/App/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp"
+ },
+ "GNOME/gimp": {
+  "url": "https://cdn.simpleicons.org/gimp",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "arduino/Arduino": {
+  "src": "repo",
+  "path": "build/shared/lib/arduino.png",
+  "branch": "master",
+  "score": 15
+ },
+ "penpot/penpot": {
+  "src": "simpleicons",
+  "path": "https://cdn.simpleicons.org/penpot"
+ },
+ "KDE/krita": {
+  "url": "https://gcore.jsdelivr.net/gh/KDE/krita@master/packaging/android/apk/res/mipmap-xxxhdpi/ic_launcher_next.webp",
+  "src": "repo",
+  "path": "packaging/android/apk/res/mipmap-xxxhdpi/ic_launcher_next.webp"
+ },
+ "cryptomator/cryptomator": {
+  "url": "https://gcore.jsdelivr.net/gh/cryptomator/cryptomator@develop/.idea/icon.svg",
+  "src": "repo",
+  "path": ".idea/icon.svg"
+ },
+ "openscad/openscad": {
+  "url": "https://gcore.jsdelivr.net/gh/openscad/openscad@master/resources/icons/icon.png",
+  "src": "repo",
+  "path": "resources/icons/icon.png"
+ },
+ "calibre/calibre": {
+  "url": "https://api.iconify.design/logos/calibre.svg",
+  "src": "iconify:logos",
+  "path": ""
+ },
+ "standardnotes/app": {
+  "url": "https://gcore.jsdelivr.net/gh/standardnotes/app@main/packages/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "packages/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "beemdevelopment/Aegis": {
+  "url": "https://gcore.jsdelivr.net/gh/beemdevelopment/Aegis@master/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "veracrypt/VeraCrypt": {
+  "url": "https://gcore.jsdelivr.net/gh/veracrypt/VeraCrypt@master/src/Resources/Icons/VeraCrypt.svg",
+  "src": "repo-weak",
+  "path": "src/Resources/Icons/VeraCrypt.svg"
+ },
+ "signalapp/Signal-Desktop": {
+  "src": "repo",
+  "path": "build/icon.ico",
+  "branch": "main",
+  "score": 16
+ },
+ "sumatrapdfreader/sumatrapdf": {
+  "src": "manual",
+  "path": "https://gcore.jsdelivr.net/gh/sumatrapdfreader/sumatrapdf@master/src/gfx/appx/SumatraLogo310x310.png"
+ },
+ "element-hq/element-web": {
+  "src": "repo",
+  "path": "apps/desktop/build/icon.png",
+  "branch": "master",
+  "score": 15
+ },
+ "jitsi/jitsi-meet": {
+  "url": "https://gcore.jsdelivr.net/gh/jitsi/jitsi-meet@master/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "mumble-voip/mumble": {
+  "src": "repo",
+  "path": "icons/mumble.ico",
+  "branch": "master",
+  "score": 16
+ },
+ "go-gitea/gitea": {
+  "src": "repo",
+  "path": "public/assets/img/logo.png",
+  "branch": "main",
+  "score": 15
+ },
+ "portainer/portainer": {
+  "url": "https://cdn.simpleicons.org/portainer",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "prometheus/prometheus": {
+  "url": "https://cdn.simpleicons.org/prometheus",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "Stirling-Tools/Stirling-PDF": {
+  "url": "https://gcore.jsdelivr.net/gh/Stirling-Tools/Stirling-PDF@main/docs/stirling.png",
+  "src": "repo-weak",
+  "path": "docs/stirling.png"
+ },
+ "uptime-kuma/uptime-kuma": {
+  "url": "https://cdn.simpleicons.org/uptimekuma",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "vikunja/vikunja": {
+  "url": "https://cdn.simpleicons.org/vikunja",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "mattermost/mattermost": {
+  "src": "repo",
+  "path": "webapp/channels/src/images/logo.png",
+  "branch": "master",
+  "score": 12
+ },
+ "immich-app/immich": {
+  "url": "https://gcore.jsdelivr.net/gh/immich-app/immich@main/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "netdata/netdata": {
+  "url": "https://cdn.simpleicons.org/netdata",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "wekan/wekan": {
+  "url": "https://gcore.jsdelivr.net/gh/wekan/wekan@main/snap/gui/icon.png",
+  "src": "repo",
+  "path": "snap/gui/icon.png"
+ },
+ "searxng/searxng": {
+  "src": "repo",
+  "path": "searx/static/themes/simple/img/searxng.png",
+  "branch": "master",
+  "score": 12
+ },
+ "osmandapp/OsmAnd": {
+  "url": "https://gcore.jsdelivr.net/gh/osmandapp/OsmAnd@master/OsmAnd-telegram/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "OsmAnd-telegram/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "AutoHotkey/AutoHotkey": {
+  "url": "https://cdn.simpleicons.org/autohotkey",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "photoprism/photoprism": {
+  "url": "https://gcore.jsdelivr.net/gh/photoprism/photoprism@develop/assets/static/icons/logo.svg",
+  "src": "repo-weak",
+  "path": "assets/static/icons/logo.svg"
+ },
+ "grafana/grafana": {
+  "url": "https://cdn.simpleicons.org/grafana",
+  "src": "simpleicons",
+  "path": ""
+ },
+ "organicmaps/organicmaps": {
+  "url": "https://gcore.jsdelivr.net/gh/organicmaps/organicmaps@master/android/libs/branding/src/beta/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "android/libs/branding/src/beta/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "RocketChat/Rocket.Chat": {
+  "url": "https://gcore.jsdelivr.net/gh/RocketChat/Rocket.Chat@develop/apps/uikit-playground/src/logo.svg",
+  "src": "repo-weak",
+  "path": "apps/uikit-playground/src/logo.svg"
+ },
+ "johannesjo/super-productivity": {
+  "url": "https://gcore.jsdelivr.net/gh/johannesjo/super-productivity@master/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+  "src": "repo",
+  "path": "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+ },
+ "gitlabhq/gitlabhq": {
+  "url": "https://cdn.simpleicons.org/gitlab",
+  "src": "simpleicons",
+  "path": ""
+ }
+}

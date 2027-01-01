@@ -1,0 +1,49 @@
+# ---- Node / 服务端 ----
+node_modules/
+npm-debug.log*
+server/run.log
+server/run.err.log
+server/data/gh-cache.json
+server/data/icons/
+server/data/uploads/
+server/data/*.db
+*.sqlite
+
+# ---- .NET / WPF 桌面端 ----
+desktop-native/bin/
+desktop-native/obj/
+desktop-native/publish/
+desktop-native/img-err.log
+*.pdb
+*.dll
+
+# ---- Android ----
+android-native/.gradle/
+android-native/build/
+android-native/app/build/
+android-native/local.properties
+android-native/build.log
+android/.gradle/
+android/build/
+android/app/build/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# ---- Electron 旧壳（1.1 及以前，仅留源码） ----
+desktop/dist/
+desktop/node_modules/
+desktop/*.exe
+
+# ---- 产物 / 临时 ----
+*.exe
+*.msi
+*.zip
+*.log
+shots/
+downloads/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

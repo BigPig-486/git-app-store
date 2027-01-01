@@ -1,0 +1,40 @@
+{
+ "everettjf/PocketNT": {
+  "branch": "main",
+  "cand": [
+   {
+    "path": "site/static/icon-180.png",
+    "mode": "100644",
+    "sha": "b7154c0113eee29b62d4e5f6fee96cf1ad5bf50b",
+    "size": 17576
+   },
+   {
+    "path": "site/static/icon.svg",
+    "mode": "100644",
+    "sha": "c1aaded3c5a78ccf821dce69547438fe2ea1fd26",
+    "size": 2643
+   }
+  ]
+ },
+ "NarYuki/Droidmony": {
+  "branch": "main",
+  "cand": [
+   {
+    "path": "harmony/AppScope/resources/base/media/app_icon.png",
+    "mode": "100644",
+    "sha": "ebb556286359f1dde2c8708aa5e72f9376f90ce9",
+    "size": 145215
+   },
+   {
+    "path": "harmony/entry/src/main/resources/base/media/app_icon.png",
+    "mode": "100644",
+    "sha": "ebb556286359f1dde2c8708aa5e72f9376f90ce9",
+    "size": 145215
+   }
+  ]
+ },
+ "AndVM-Dev/AndVM": {
+  "branch": "main",
+  "cand": []
+ }
+}

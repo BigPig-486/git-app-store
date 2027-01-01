@@ -1,0 +1,54 @@
+{
+  "name": "git-app-store-desktop",
+  "productName": "Git App-Store",
+  "version": "1.1.0",
+  "description": "Git App-Store 电脑版：开源应用商店（GitHub 开源应用 · 应用商店 · 自制应用）",
+  "main": "main.js",
+  "author": "Git App-Store contributors",
+  "license": "Apache-2.0",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "@electron/packager": "^18.4.2",
+    "electron": "^45.8.3",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.gitappstore.desktop",
+    "productName": "Git App-Store",
+    "copyright": "Copyright © 2027 Git App-Store contributors",
+    "directories": {
+      "output": "dist",
+      "buildResources": "."
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "icon.png",
+      "artifactName": "GitAppStore-${version}-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Git App-Store",
+      "installerIcon": "icon.png",
+      "uninstallerIcon": "icon.png",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

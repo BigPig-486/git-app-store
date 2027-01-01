@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="amber_surface">#FFFBF5</color>
+    <color name="amber_primary">#7A5900</color>
+    <color name="amber_container">#FFDF9E</color>
+    <color name="ic_launcher_background">#FFD98E</color>
+</resources>

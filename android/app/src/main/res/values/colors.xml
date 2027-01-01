@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="amber">#FFB300</color>
+    <color name="amber_light">#FFC24B</color>
+    <color name="surface">#FFF8F2</color>
+</resources>
