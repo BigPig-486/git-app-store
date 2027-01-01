@@ -30,6 +30,16 @@
             </intent-filter>
         </activity>
 
+        <!-- 崩溃详情页：独立进程，主进程崩溃后也能正常显示 -->
+        <activity
+            android:name=".CrashReportActivity"
+            android:process=":crash"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity="com.gitappstore.nativeapp.crash"
+            android:theme="@style/Theme.GitAppStore" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

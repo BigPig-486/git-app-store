@@ -68,8 +68,14 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            GitTheme { AppRoot() }
+        runCatching { CrashLog.install(this) }
+        try {
+            setContent {
+                GitTheme { AppRoot() }
+            }
+        } catch (t: Throwable) {
+            // 首帧组合就炸：不吞异常，落到崩溃页，用户能看到真实原因
+            CrashLog.report(this, t, "MainActivity.setContent")
         }
     }
 }

@@ -896,7 +896,7 @@ function downloadFile(url, appId, version, nameHint) {
 }
 
 /* ---------------- 下载：网页直接走浏览器下载；客户端交给系统下载器 ---------------- */
-const DL = { apk: '/downloads/GitAppStore-1.3.0.apk', win: '/downloads/GitAppStore-1.3.0-Setup.exe' };
+const DL = { apk: '/downloads/GitAppStore-1.3.1.apk', win: '/downloads/GitAppStore-1.3.0-Setup.exe' };
 
 function downloadFile(url, appId, version, nameHint) {
   if (!url || url === 'undefined' || url === 'null') {
