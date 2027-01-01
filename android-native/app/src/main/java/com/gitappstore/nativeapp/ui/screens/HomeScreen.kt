@@ -53,6 +53,7 @@ private data class HomeData(
     val list: List<AppItem> = emptyList(),
     val meta: Meta = Meta(),
     val error: String = "",
+    val total: Int = 0,
 )
 
 @Composable
@@ -67,7 +68,7 @@ fun HomeScreen(onOpen: (AppItem) -> Unit, onSearch: () -> Unit) {
             val featured = Api.list(tab = "featured", size = 12)
             val main = Api.list(tab = tab, category = category, size = 30)
             val meta = runCatching { Api.meta() }.getOrDefault(data.meta)
-            data = HomeData(false, featured.items, main.items, meta, "")
+            data = HomeData(false, featured.items, main.items, meta, "", main.total)
         } catch (e: Exception) {
             data = data.copy(loading = false, error = e.message ?: "加载失败")
         }
@@ -97,7 +98,7 @@ fun HomeScreen(onOpen: (AppItem) -> Unit, onSearch: () -> Unit) {
                     )
                     Spacer(Modifier.height(13.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        StatCol(data.meta.apps.takeIf { it > 0 }?.toString() ?: "—", "在架应用")
+                        StatCol(homeTotal(data).takeIf { it > 0 }?.toString() ?: "—", "在架应用")
                         if (data.meta.users > 0) { Spacer(Modifier.width(22.dp)); StatCol(data.meta.users.toString(), "注册用户") }
                         if (data.meta.reviews > 0) { Spacer(Modifier.width(22.dp)); StatCol(data.meta.reviews.toString(), "评分评论") }
                     }
@@ -172,4 +173,11 @@ private fun StatCol(value: String, label: String) {
         Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(label, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** 在架应用数：优先用服务端 /api/meta 的 apps，旧服务端没这个字段时用列表 total 兜底。 */
+private fun homeTotal(data: HomeData): Int {
+    if (data.meta.apps > 0) return data.meta.apps
+    if (data.total > 0) return data.total
+    return data.list.size
 }

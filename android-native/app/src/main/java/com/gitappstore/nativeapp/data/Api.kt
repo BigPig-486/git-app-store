@@ -146,13 +146,14 @@ object Api {
         out
     }
 
-    /** 商店应用 APK 直链解析结果 */
-    suspend fun storeApk(id: String): List<String> = withContext(Dispatchers.IO) {
+    /** 商店应用 APK 直链解析结果：url 到 文件名（服务端已按包名挑过，第一条最匹配） */
+    suspend fun storeApk(id: String): List<Pair<String, String>> = withContext(Dispatchers.IO) {
         val o = JSONObject(get("/api/store/apk?id=${enc(id)}"))
         val links = o.optJSONArray("links") ?: JSONArray()
         (0 until links.length()).mapNotNull { i ->
             val it = links.optJSONObject(i) ?: return@mapNotNull null
-            it.optString("url").ifBlank { null }
+            val url = it.optString("url")
+            if (url.isBlank()) null else url to it.optString("name")
         }
     }
 

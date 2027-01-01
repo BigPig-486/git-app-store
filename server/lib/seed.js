@@ -114,11 +114,11 @@ function customApps(base) {
     {
       id: 'custom:git-app-store-android', type: 'custom', name: 'Git App-Store', developer: 'Git App-Store 团队',
       description: '本商店的安卓客户端：浏览 GitHub 开源应用、检测更新、评分评论、内置浏览器查看开源地址，支持图片与视频评论。',
-      category: '工具', color: '#7A5900', platform: ['android'], version: '1.3.2', packageName: 'com.gitappstore.nativeapp',
-      downloadUrl: '/downloads/GitAppStore-1.3.2.apk', size: 11143112, featured: true, license: 'Apache-2.0',
+      category: '工具', color: '#7A5900', platform: ['android'], version: '1.3.3', packageName: 'com.gitappstore.nativeapp',
+      downloadUrl: '/downloads/GitAppStore-1.3.3.apk', size: 11144836, featured: true, license: 'Apache-2.0',
       icon: '/icon.svg', shots: ['/shots/mobile-home.png', '/shots/mobile-detail.png', '/shots/mobile-settings.png'],
       sourceUrl: 'https://github.com/BigPig-486/git-app-store',
-      changelog: '1.3.2：移除启动前初始化的 Shizuku/Emoji 组件（真机闪退主嫌疑），新增独立进程自检页与桌面自检入口，静默安装暂停。'
+      changelog: '1.3.3：修复商店应用下载解析错包（抖音下成应用宝）与「点了下载没反应」，进度环可点取消、无大小也能显示进度；首页在架应用数改为双向兜底，不再显示「—」。'
     },
     {
       id: 'custom:git-app-store-windows', type: 'custom', name: 'Git App-Store 电脑版', developer: 'Git App-Store 团队',

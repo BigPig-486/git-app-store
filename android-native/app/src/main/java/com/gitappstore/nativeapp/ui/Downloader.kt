@@ -4,66 +4,129 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.core.content.FileProvider
 import com.gitappstore.nativeapp.App
 import com.gitappstore.nativeapp.data.Api
 import com.gitappstore.nativeapp.data.AppItem
 import com.gitappstore.nativeapp.data.Store
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.File
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.util.concurrent.ConcurrentHashMap
 
 sealed interface DlState {
     data object Idle : DlState
+    /** progress < 0 表示服务器没给 Content-Length，进度不确定 */
     data class Running(val progress: Float, val bytes: Long, val total: Long) : DlState
     data class Done(val file: File) : DlState
     data class Failed(val msg: String) : DlState
 }
 
-/** 原生下载器：OkHttp 直连下载 APK 到私有目录，完成后走系统安装器或 Shizuku 静默安装。 */
+/**
+ * 原生下载器：OkHttp 直连下载 APK 到私有目录，完成后走系统安装器或 Shizuku 静默安装。
+ *
+ * 这里踩过的坑，都做了处理：
+ * 1. 下载中途进程被杀 / 网络断开后状态会永远卡在「下载中」，再点下载直接 return —— 现在带心跳，
+ *    超过 25 秒没有进度就允许重开，界面上也能点进度环取消。
+ * 2. 商店应用的直链可能解析到「应用宝客户端」等无关包 —— 现在按 fsname/包名挑最匹配的那条。
+ * 3. getExternalFilesDir 可能返回 null —— 退回内部 filesDir，不再抛 NPE。
+ * 4. 服务器不给 Content-Length 时进度环一直 0% 像卡死 —— 改成不确定进度动画。
+ */
 object Downloader {
     val states = mutableStateMapOf<String, DlState>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val jobs = ConcurrentHashMap<String, Job>()
+    private val lastTick = ConcurrentHashMap<String, Long>()
+    private const val STALE_MS = 25_000L
+    private const val UA = "GitAppStore-Android/1.3"
 
-    /** 列表/详情通用入口：商店应用会先向服务端解析官方 APK 直链。 */
     fun startApp(app: AppItem) {
-        if (states[app.id] is DlState.Running) return
-        states[app.id] = DlState.Running(0f, 0L, 0L)
-        scope.launch {
+        if (isBusy(app.id)) return
+        launchJob(app.id) {
+            var url = app.downloadUrl
+            var fileName = app.name
+            val needsResolve = app.type == "store" || url.isBlank() || url.contains("/api/store/apk")
+            if (needsResolve) {
+                val links = Api.storeApk(app.id)
+                val pkg = app.packageName
+                val picked = links.firstOrNull { pkg.isNotBlank() && it.second.startsWith(pkg, ignoreCase = true) }
+                    ?: links.firstOrNull { it.first.startsWith("https://") }
+                    ?: links.firstOrNull()
+                url = picked?.first.orEmpty()
+                if (picked != null && picked.second.isNotBlank()) fileName = picked.second
+            }
+            if (url.isBlank()) throw IllegalStateException("没有解析到官方安装包直链，可点「官网下载」")
+            val file = fetch(app.id, url, fileName)
+            trySilentInstall(app, file)
+            setState(app.id, DlState.Done(file))
+        }
+    }
+
+    /** 详情页里 GitHub Release 的某个资产。 */
+    fun start(appId: String, url: String, fileName: String) {
+        if (isBusy(appId)) return
+        launchJob(appId) {
+            val file = fetch(appId, url, fileName.removeSuffix(".apk"))
+            setState(appId, DlState.Done(file))
+        }
+    }
+
+    fun cancel(id: String) {
+        jobs.remove(id)?.cancel()
+        lastTick.remove(id)
+        states[id] = DlState.Idle
+    }
+
+    private fun isBusy(id: String): Boolean {
+        val st = states[id]
+        if (st !is DlState.Running) return false
+        val active = jobs[id]?.isActive == true
+        val fresh = System.currentTimeMillis() - (lastTick[id] ?: 0L) < STALE_MS
+        if (active && fresh) return true
+        // 卡住的旧状态：清掉重来
+        jobs.remove(id)?.cancel()
+        lastTick.remove(id)
+        states[id] = DlState.Idle
+        return false
+    }
+
+    private fun launchJob(id: String, block: suspend () -> Unit) {
+        states[id] = DlState.Running(0f, 0L, 0L)
+        lastTick[id] = System.currentTimeMillis()
+        jobs[id] = scope.launch {
             try {
-                var url = app.downloadUrl
-                if (app.type == "store" || url.contains("/api/store/apk")) {
-                    val links = Api.storeApk(app.id)
-                    url = links.firstOrNull().orEmpty()
-                }
-                if (url.isBlank()) throw IllegalStateException("没有解析到官方安装包直链，可点「官网下载」在浏览器里下载")
-                val file = fetch(app.id, url, app.name)
-                val silent = trySilentInstall(app, file)
-                withContext(Dispatchers.Main) {
-                    states[app.id] = if (silent) DlState.Done(file) else DlState.Done(file)
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) { states[app.id] = DlState.Failed(e.message ?: "下载失败") }
+                block()
+            } catch (e: CancellationException) {
+                setState(id, DlState.Failed("已取消，点「重试」可以重新下载"))
+            } catch (e: Throwable) {
+                setState(id, DlState.Failed(friendly(e)))
+            } finally {
+                jobs.remove(id)
+                lastTick.remove(id)
             }
         }
     }
 
-    fun start(appId: String, url: String, fileName: String) {
-        if (states[appId] is DlState.Running) return
-        states[appId] = DlState.Running(0f, 0L, 0L)
-        scope.launch {
-            try {
-                val file = fetch(appId, url, fileName.removeSuffix(".apk"))
-                withContext(Dispatchers.Main) { states[appId] = DlState.Done(file) }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) { states[appId] = DlState.Failed(e.message ?: "下载失败") }
-            }
-        }
+    private suspend fun setState(id: String, st: DlState) {
+        withContext(Dispatchers.Main) { states[id] = st }
+    }
+
+    private fun friendly(e: Throwable): String = when (e) {
+        is UnknownHostException -> "网络不通或服务器解析失败，检查手机网络后再试"
+        is SocketTimeoutException -> "下载超时，网络太慢或服务器没响应，稍后重试"
+        is IOException -> e.message?.takeIf { it.isNotBlank() } ?: "网络中断，稍后重试"
+        else -> e.message?.takeIf { it.isNotBlank() } ?: (e.javaClass.simpleName + " 下载失败")
     }
 
     /** 已经在设置里手动勾选过、且 Shizuku 可用的应用 → 直接静默安装。 */
@@ -75,52 +138,82 @@ object Downloader {
     }
 
     private suspend fun fetch(appId: String, url: String, name: String): File = withContext(Dispatchers.IO) {
-        val dir = File(App.ctx.getExternalFilesDir(null), "apk").apply { mkdirs() }
-        val safe = name.ifBlank { "app.apk" }.replace(Regex("[^\\w.\\-\\u4e00-\\u9fa5]"), "_").let {
-            if (it.endsWith(".apk")) it else "$it.apk"
-        }
+        val baseDir = App.ctx.getExternalFilesDir(null) ?: App.ctx.filesDir
+        val dir = File(baseDir, "apk").apply { mkdirs() }
+        val safe = name.ifBlank { "app.apk" }
+            .replace(Regex("[^\\w.\\-\\u4e00-\\u9fa5]"), "_")
+            .let { if (it.endsWith(".apk", true)) it else "$it.apk" }
         val out = File(dir, safe)
         if (out.exists()) out.delete()
-        val req = Request.Builder().url(url).header("User-Agent", "GitAppStore-Android/1.3").build()
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", UA)
+            .header("Accept", "*/*")
+            .build()
         App.http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+            if (!resp.isSuccessful) throw IOException("服务器返回 HTTP ${resp.code}")
             val total = resp.body?.contentLength() ?: -1L
-            resp.body?.byteStream()?.use { input ->
+            val body = resp.body ?: throw IOException("服务器没有返回内容")
+            body.byteStream().use { input ->
                 out.outputStream().use { os ->
                     val buf = ByteArray(96 * 1024)
-                    var read: Int
-                    var done = 0L
+                    var sum = 0L
                     var lastEmit = 0L
-                    while (input.read(buf).also { read = it } > 0) {
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read <= 0) break
                         os.write(buf, 0, read)
-                        done += read
+                        sum += read
                         val now = System.currentTimeMillis()
                         if (now - lastEmit > 120) {
                             lastEmit = now
-                            val p = if (total > 0) done.toFloat() / total else 0f
-                            withContext(Dispatchers.Main) { states[appId] = DlState.Running(p, done, total) }
+                            lastTick[appId] = now
+                            val p = if (total > 0) sum.toFloat() / total else -1f
+                            setState(appId, DlState.Running(p, sum, total))
                         }
                     }
                 }
             }
         }
-        withContext(Dispatchers.Main) { states[appId] = DlState.Running(1f, out.length(), out.length()) }
+        if (out.length() <= 0L) throw IOException("下载到的文件是空的，可能是服务器拒绝了请求")
+        setState(appId, DlState.Running(1f, out.length(), out.length()))
         out
     }
 
     fun install(file: File) {
         val ctx = App.ctx
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
-            val i = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName))
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            ctx.startActivity(i)
+        if (!file.exists() || file.length() <= 0) {
+            toast("安装包不见了，请重新下载")
             return
         }
-        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", file)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
+            toast("请先允许「安装未知应用」，回来后点一次「安装」")
+            runCatching {
+                ctx.startActivity(
+                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+            return
+        }
+        val uri = runCatching { FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", file) }.getOrNull()
+        if (uri == null) {
+            toast("安装包路径异常，删掉重下即可")
+            return
+        }
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        runCatching { ctx.startActivity(intent) }
+        val ok = runCatching { ctx.startActivity(intent) }.isSuccess
+        if (!ok) toast("没有找到可用的系统安装器")
+    }
+
+    private fun toast(msg: String) {
+        runCatching {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                Toast.makeText(App.ctx, msg, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 }

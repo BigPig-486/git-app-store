@@ -508,7 +508,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             Column(Modifier.padding(14.dp)) {
                 Text("关于", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
-                Text("Git App-Store 1.3.2 · 原生安卓（Kotlin + Jetpack Compose）", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Git App-Store 1.3.3 · 原生安卓（Kotlin + Jetpack Compose）", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("开源协议 Apache-2.0", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

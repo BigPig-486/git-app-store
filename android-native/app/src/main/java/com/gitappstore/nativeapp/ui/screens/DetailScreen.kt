@@ -340,10 +340,13 @@ private fun DownloadBlock(a: AppItem, onOpenSource: (String, String) -> Unit) {
     when (st) {
         is DlState.Running -> {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                WavyProgressRing(st.progress, size = 72, thickness = 7f)
+                WavyProgressRing(st.progress.coerceAtLeast(0f), size = 72, thickness = 7f)
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text("下载中 ${(st.progress * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (st.progress < 0f) "下载中…" else "下载中 ${(st.progress * 100).toInt()}%",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     Text(
                         if (st.total > 0) "${fmtSize(st.bytes)} / ${fmtSize(st.total)}" else fmtSize(st.bytes),
                         style = MaterialTheme.typography.labelMedium,

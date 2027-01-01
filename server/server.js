@@ -396,7 +396,9 @@ async function resolveStoreApk(id) {
   const pages = pagesAll.filter((x, i) => pagesAll.indexOf(x) === i);
   if (!app || !pages.length) return [];
   const cache = (db.settings.storeApk = db.settings.storeApk || {});
-  const hit = cache[id];
+  /* v2 前缀：旧缓存里掺了应用宝客户端等无关包，直接跳过 */
+  const cacheKey = 'v2:' + id;
+  const hit = cache[cacheKey];
   if (hit && Date.now() - hit.ts < 12 * 3600 * 1000 && (hit.links || []).length) return hit.links;
   const found = [];
   for (const page of pages) {
@@ -415,15 +417,36 @@ async function resolveStoreApk(id) {
       for (const u of urls) {
         if (found.some((x) => x.url === u)) continue;
         const base = u.split('/').pop().split('?')[0];
-        found.push({ url: u, name: decodeURIComponent(base), from: page });
-        if (found.length >= 6) break;
+        /* 应用宝直链把真实文件名放在 fsname= 里，用它才能判断这是哪个应用的包 */
+        let realName = '';
+        try {
+          const fs = new URL(u).searchParams.get('fsname');
+          if (fs) realName = decodeURIComponent(fs);
+        } catch (e) {}
+        found.push({ url: u, name: realName || decodeURIComponent(base), from: page });
       }
     } catch (e) {}
-    if (found.length >= 6) break;
   }
-  cache[id] = { ts: Date.now(), links: found };
+  /* 排序：包名对得上的优先（fsname 以目标包名开头 > 包含包名 > 其他），
+     并滤掉第三方商店客户端（应用宝/华为市场等）这种明显不是目标应用的包 */
+  const pkg = String(app.packageName || '');
+  const junk = /(^|_)(com\.tencent\.android\.qqdownloader|com\.huawei\.appmarket|com\.xiaomi\.market|com\.oppo\.market|com\.vivo\.appstore|com\.qihoo\.appstore)/i;
+  const scored = found.map((it) => {
+    const n = it.name || '';
+    let s = 0;
+    if (pkg && n.toLowerCase().startsWith(pkg.toLowerCase() + '_')) s += 100;
+    else if (pkg && n.toLowerCase().startsWith(pkg.toLowerCase())) s += 90;
+    else if (pkg && n.toLowerCase().includes(pkg.toLowerCase())) s += 50;
+    if (junk.test(n) && !(pkg && n.toLowerCase().startsWith(pkg.toLowerCase()))) s -= 200;
+    if (it.url.startsWith('https://')) s += 5;
+    return Object.assign({ _s: s }, it);
+  }).filter((x) => x._s > -100)
+    .sort((a, b) => b._s - a._s)
+    .slice(0, 6)
+    .map((x) => ({ url: x.url, name: x.name, from: x.from }));
+  cache[cacheKey] = { ts: Date.now(), links: scored };
   dbm.save();
-  return found;
+  return scored;
 }
 
 /* ---------------- 普通应用版本检测（微信、抖音等 1000+ 应用） ----------------
@@ -580,8 +603,10 @@ const server = http.createServer(async (req, res) => {
 
       if (p === '/api/meta') {
         const me = userByToken(req);
+        const appsTotal = await allApps().then((l) => l.length).catch(() => 0);
         return json(res, 200, {
           name: db.settings.siteName, version: '1.0.0', clientVersion: db.settings.clientVersion,
+          apps: appsTotal,
           mailConfigured: !!(db.settings.mail && db.settings.mail.user && db.settings.mail.pass),
           mailUser: (db.settings.mail && db.settings.mail.user) || '',
           githubToken: !!gh.token(), users: db.users.length, reviews: db.reviews.length,

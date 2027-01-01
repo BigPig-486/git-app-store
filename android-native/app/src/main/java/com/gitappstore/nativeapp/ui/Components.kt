@@ -100,27 +100,45 @@ fun LoadingIndicator(
     }
 }
 
-/** 下载进度环（细环 + 百分比在中心）。 */
+/** 下载进度环（细环 + 百分比在中心）；progress < 0 时显示不确定进度的旋转弧。 */
 @Composable
 fun ProgressRing(progress: Float, modifier: Modifier = Modifier, size: Int = 40, thickness: Float = 3.5f) {
     val color = MaterialTheme.colorScheme.primary
+    val indeterminate = progress < 0f
+    val tr = rememberInfiniteTransition(label = "pr")
+    val spin by tr.animateFloat(
+        0f, 360f,
+        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing)),
+        label = "spin",
+    )
     Box(modifier.size(size.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val s = this.size.minDimension
             val r = s / 2f - thickness
             val c = Offset(s / 2f, s / 2f)
             drawCircle(color = color.copy(alpha = 0.18f), radius = r, center = c, style = Stroke(thickness))
-            val sweep = progress.coerceIn(0f, 1f) * 360f
-            drawArc(
-                color = color, startAngle = -90f, sweepAngle = sweep, useCenter = false,
-                topLeft = Offset(c.x - r, c.y - r), size = Size(r * 2, r * 2),
-                style = Stroke(thickness, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            if (indeterminate) {
+                rotate(spin) {
+                    drawArc(
+                        color = color, startAngle = -90f, sweepAngle = 100f, useCenter = false,
+                        topLeft = Offset(c.x - r, c.y - r), size = Size(r * 2, r * 2),
+                        style = Stroke(thickness, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                    )
+                }
+            } else {
+                drawArc(
+                    color = color, startAngle = -90f, sweepAngle = progress.coerceIn(0f, 1f) * 360f, useCenter = false,
+                    topLeft = Offset(c.x - r, c.y - r), size = Size(r * 2, r * 2),
+                    style = Stroke(thickness, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                )
+            }
+        }
+        if (!indeterminate) {
+            Text(
+                "${(progress * 100).toInt()}",
+                fontSize = 9.sp, fontWeight = FontWeight.Bold, color = color,
             )
         }
-        Text(
-            "${(progress * 100).toInt()}",
-            fontSize = 9.sp, fontWeight = FontWeight.Bold, color = color,
-        )
     }
 }
 
@@ -297,7 +315,9 @@ fun DownloadChip(app: AppItem, modifier: Modifier = Modifier) {
     val st = Downloader.states[app.id]
     when (st) {
         is DlState.Running -> {
-            Box(modifier, contentAlignment = Alignment.Center) { ProgressRing(st.progress, size = 40) }
+            Box(modifier.clickable { Downloader.cancel(app.id) }, contentAlignment = Alignment.Center) {
+                ProgressRing(st.progress, size = 40)
+            }
         }
         is DlState.Done -> {
             Surface(
