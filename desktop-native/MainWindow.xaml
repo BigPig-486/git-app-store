@@ -94,6 +94,12 @@
                                   Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                         </Canvas>
                     </Button>
+                    <Button x:Name="NavUpd" Style="{StaticResource RailBtn}" Tag="更新" Click="Nav_Click">
+                        <Canvas Width="16" Height="16">
+                            <Path Style="{StaticResource LineIcon}" Data="M13.4,8 A5.4,5.4 0 1 1 11.8,4.1" />
+                            <Path Style="{StaticResource LineIcon}" Data="M12.2,1.4 V4.6 H9" />
+                        </Canvas>
+                    </Button>
                     <Button x:Name="NavMine" Style="{StaticResource RailBtn}" Tag="我的" Click="Nav_Click">
                         <Canvas Width="16" Height="16">
                             <Ellipse Canvas.Left="5" Canvas.Top="1.5" Width="6" Height="6"

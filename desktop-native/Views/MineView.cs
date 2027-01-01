@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace GitAppStore.Views;
 
@@ -22,32 +23,42 @@ public class MineView : UserControl
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         var avatar = new Border
         {
-            Width = 56, Height = 56, CornerRadius = new CornerRadius(28),
+            Width = 64, Height = 64, CornerRadius = new CornerRadius(32),
             Background = UiKit.B("Primary"),
-            Child = new TextBlock
-            {
-                Text = string.IsNullOrWhiteSpace(Api.Email) ? "?" : Api.Email[..1].ToUpper(),
-                FontSize = 22, FontWeight = FontWeights.Bold,
-                Foreground = UiKit.B("OnPrimary"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            },
+            ClipToBounds = true,
+        };
+        avatar.Child = new TextBlock
+        {
+            Text = string.IsNullOrWhiteSpace(Api.Email) ? "?" : Api.Email[..1].ToUpper(),
+            FontSize = 24, FontWeight = FontWeights.Bold,
+            Foreground = UiKit.B("OnPrimary"),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
         };
         row.Children.Add(avatar);
 
         var info = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        info.Children.Add(UiKit.T(Api.LoggedIn ? Api.Email! : "未登录", 15, true, "OnPrimaryContainer"));
-        info.Children.Add(UiKit.T(Api.LoggedIn ? "已登录 · 可发表评分评论" : "登录后可评分评论、同步收藏", 11.5, false, "OnPrimaryContainer"));
+        var nameText = UiKit.T(Api.LoggedIn ? Api.Email! : "未登录", 16, true, "OnPrimaryContainer");
+        var bioText = UiKit.T(Api.LoggedIn ? "登录后可设置昵称、简介和头像" : "登录后可评分评论、同步收藏", 11.5, false, "OnPrimaryContainer");
+        info.Children.Add(nameText);
+        info.Children.Add(bioText);
         row.Children.Add(info);
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         if (Api.LoggedIn)
         {
+            var edit = UiKit.Pill("编辑资料", (_, _) =>
+            {
+                var w = new ProfileWindow { Owner = Window.GetWindow(this) };
+                if (w.ShowDialog() == true) MainWindow.Instance?.Navigate("mine");
+            }, primary: false);
+            right.Children.Add(edit);
             var outBtn = UiKit.Pill("退出", (_, _) =>
             {
                 Api.SignOut();
                 MainWindow.Instance?.Navigate("mine");
             }, primary: false);
+            outBtn.Margin = new Thickness(8, 0, 0, 0);
             right.Children.Add(outBtn);
         }
         else
@@ -66,42 +77,43 @@ public class MineView : UserControl
 
         var checkCard = UiKit.Card(BuildCheckRow(), "SurfLow");
         page.Children.Add(checkCard);
-        var setCard = UiKit.Card(BuildRow("设置", "主题、账号与关于", () => MainWindow.Instance?.Navigate("set")), "SurfLow");
+        var setCard = UiKit.Card(BuildRow("设置", "字号、静默安装、账号与关于", () => MainWindow.Instance?.Navigate("set")), "SurfLow");
         page.Children.Add(setCard);
 
-        page.Children.Add(UiKit.T("Git App-Store 1.2.0 · 原生 Windows（WPF .NET 8）", 11, false, "OnSurfVar"));
+        page.Children.Add(UiKit.T($"Git App-Store {Prefs.AppVersion} · 原生 Windows（WPF .NET 8）", 11, false, "OnSurfVar"));
 
         Content = UiKit.Scroll(page);
+
+        if (Api.LoggedIn) _ = LoadProfileAsync(avatar, nameText, bioText);
+    }
+
+    private async System.Threading.Tasks.Task LoadProfileAsync(Border avatar, TextBlock nameText, TextBlock bioText)
+    {
+        try
+        {
+            var me = await Api.Me();
+            if (!string.IsNullOrWhiteSpace(me.Name)) nameText.Text = me.Name;
+            bioText.Text = string.IsNullOrWhiteSpace(me.Bio) ? "还没有简介，点「编辑资料」写一句" : me.Bio;
+            if (!string.IsNullOrWhiteSpace(me.Avatar))
+            {
+                var bmp = UiKit.Img(Api.Abs(me.Avatar));
+                if (bmp != null)
+                {
+                    avatar.Background = System.Windows.Media.Brushes.Transparent;
+                    avatar.Child = new Image { Source = bmp, Stretch = Stretch.UniformToFill };
+                }
+            }
+        }
+        catch { }
     }
 
     private UIElement BuildCheckRow()
     {
         var sp = new StackPanel();
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
         var texts = new StackPanel();
         texts.Children.Add(UiKit.T("检查应用更新", 15, true));
-        texts.Children.Add(UiKit.T("比对已装版本与最新 Release", 11.5, false, "OnSurfVar"));
-        row.Children.Add(texts);
-        Button btn = null!;
-        btn = UiKit.Pill("检查", async (_, _) =>
-        {
-            btn.IsEnabled = false;
-            try
-            {
-                var body = new { items = new[] { new { id = "custom:git-app-store-windows", version = "1.2.0", platform = "windows" } } };
-                using var doc = await Api.PostJson("/api/updates", body);
-                var has = doc.RootElement.TryGetProperty("items", out var arr) && arr.GetArrayLength() > 0;
-                if (sp.Children.Count > 1) sp.Children.RemoveAt(1);
-                sp.Children.Add(UiKit.T(has ? "发现新版本，可在详情页下载" : "已是最新版本", 11.5, false, "Primary"));
-            }
-            catch (Exception ex)
-            {
-                if (sp.Children.Count > 1) sp.Children.RemoveAt(1);
-                sp.Children.Add(UiKit.T("检查失败：" + ex.Message, 11.5, false, "OnSurfVar"));
-            }
-            btn.IsEnabled = true;
-        }, primary: false);
-        row.Children.Add(btn);
+        texts.Children.Add(UiKit.T("扫描本机已装软件，和目录里的最新版本逐个比对", 11.5, false, "OnSurfVar"));
+        var btn = UiKit.Pill("打开", (_, _) => MainWindow.Instance?.Navigate("upd"), primary: false);
         var wrap = new Grid();
         wrap.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         wrap.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -127,6 +139,128 @@ public class MineView : UserControl
         var card = new Border { Child = wrap, Cursor = System.Windows.Input.Cursors.Hand, Background = System.Windows.Media.Brushes.Transparent };
         card.MouseLeftButtonUp += (_, _) => onClick();
         return card;
+    }
+}
+
+/// <summary>编辑资料：昵称、简介、头像（上传到服务器，手机端与网页端同步可见）。</summary>
+public class ProfileWindow : Window
+{
+    private readonly TextBox _name = new();
+    private readonly TextBox _bio = new() { AcceptsReturn = true, Height = 84 };
+    private readonly Border _avatar = new()
+    {
+        Width = 72, Height = 72, CornerRadius = new CornerRadius(36),
+        Background = UiKit.B("Primary"), ClipToBounds = true,
+    };
+    private readonly TextBlock _msg = new() { FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
+    private string _avatarUrl = "";
+
+    public ProfileWindow()
+    {
+        Title = "编辑资料";
+        Width = 460; Height = 560;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Background = UiKit.B("Surface");
+        ResizeMode = ResizeMode.NoResize;
+
+        var page = new StackPanel { Margin = new Thickness(22) };
+        page.Children.Add(UiKit.T("编辑资料", 20, true));
+
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 8) };
+        _avatar.Child = new TextBlock
+        {
+            Text = string.IsNullOrWhiteSpace(Api.Email) ? "?" : Api.Email[..1].ToUpper(),
+            FontSize = 26, FontWeight = FontWeights.Bold, Foreground = UiKit.B("OnPrimary"),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        };
+        head.Children.Add(_avatar);
+        var pick = UiKit.Pill("上传头像", (_, _) => PickAvatar(), primary: false);
+        pick.Margin = new Thickness(14, 0, 0, 0);
+        head.Children.Add(pick);
+        page.Children.Add(head);
+
+        page.Children.Add(UiKit.T("昵称", 11.5, false, "OnSurfVar"));
+        _name.Style = (Style)Application.Current.Resources["PillText"];
+        page.Children.Add(_name);
+
+        page.Children.Add(UiKit.T("简介", 11.5, false, "OnSurfVar"));
+        _bio.Style = (Style)Application.Current.Resources["PillText"];
+        _bio.TextWrapping = TextWrapping.Wrap;
+        _bio.VerticalContentAlignment = VerticalAlignment.Top;
+        page.Children.Add(_bio);
+
+        page.Children.Add(_msg);
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
+        actions.Children.Add(UiKit.Pill("保存", async (_, _) => await SaveAsync()));
+        var cancel = UiKit.Pill("取消", (_, _) => Close(), primary: false);
+        cancel.Margin = new Thickness(10, 0, 0, 0);
+        actions.Children.Add(cancel);
+        page.Children.Add(actions);
+
+        Content = page;
+        Loaded += async (_, _) =>
+        {
+            try
+            {
+                var me = await Api.Me();
+                _name.Text = string.IsNullOrWhiteSpace(me.Name) ? Api.Email ?? "" : me.Name;
+                _bio.Text = me.Bio;
+                _avatarUrl = me.Avatar;
+                if (!string.IsNullOrWhiteSpace(me.Avatar))
+                {
+                    var bmp = UiKit.Img(Api.Abs(me.Avatar));
+                    if (bmp != null)
+                    {
+                        _avatar.Background = System.Windows.Media.Brushes.Transparent;
+                        _avatar.Child = new Image { Source = bmp, Stretch = Stretch.UniformToFill };
+                    }
+                }
+            }
+            catch { }
+        };
+    }
+
+    private void PickAvatar()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "图片|*.png;*.jpg;*.jpeg;*.webp" };
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            _msg.Text = "正在上传…";
+            _msg.Foreground = UiKit.B("OnSurfVar");
+            var url = Api.UploadMedia(dlg.FileName, "avatar").GetAwaiter().GetResult();
+            if (string.IsNullOrWhiteSpace(url)) { _msg.Text = "上传失败：服务器没返回地址"; return; }
+            _avatarUrl = url;
+            var bmp = UiKit.Img(Api.Abs(url));
+            if (bmp != null)
+            {
+                _avatar.Background = System.Windows.Media.Brushes.Transparent;
+                _avatar.Child = new Image { Source = bmp, Stretch = Stretch.UniformToFill };
+            }
+            _msg.Text = "头像已上传，点保存生效";
+            _msg.Foreground = UiKit.B("Primary");
+        }
+        catch (Exception ex)
+        {
+            _msg.Text = "上传失败：" + ex.Message;
+            _msg.Foreground = UiKit.B("ErrorBrush");
+        }
+    }
+
+    private async System.Threading.Tasks.Task SaveAsync()
+    {
+        try
+        {
+            await Api.UpdateProfile(_name.Text.Trim(), _bio.Text.Trim(), string.IsNullOrWhiteSpace(_avatarUrl) ? null : _avatarUrl);
+            DialogResult = true;
+            Close();
+        }
+        catch (Exception ex)
+        {
+            _msg.Text = "保存失败：" + ex.Message;
+            _msg.Foreground = UiKit.B("ErrorBrush");
+        }
     }
 }
 

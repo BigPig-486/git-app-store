@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Instance = this;
+        Prefs.Load();
         Api.LoadSession();
         Loaded += (_, _) => Navigate("home");
     }
@@ -48,6 +49,7 @@ public partial class MainWindow : Window
                 "首页" => "home",
                 "搜索" => "search",
                 "收藏" => "lib",
+                "更新" => "upd",
                 "我的" => "mine",
                 _ => "set",
             });
@@ -62,10 +64,14 @@ public partial class MainWindow : Window
             "home" => new HomeView(),
             "search" => new SearchView(),
             "lib" => new LibraryView(),
+            "upd" => new UpdatesView(),
             "mine" => new MineView(),
             _ => new SettingsView(),
         }, forward: true);
     }
+
+    /// <summary>重新构建当前页面（改字号 / 换头像后刷新用）。</summary>
+    public void ReloadCurrent() => Navigate(_current);
 
     public void OpenDetail(string id) => Show(new DetailView(id), forward: true);
 
@@ -81,6 +87,11 @@ public partial class MainWindow : Window
     {
         Host.Content = view;
         if (view is not FrameworkElement el) return;
+
+        // 字号档位：整页等比缩放（小 / 标准 / 大 / 特大），保证文字和控件一起放大不挤压
+        var fs = Prefs.FontScale;
+        if (Math.Abs(fs - 1.0) > 0.001)
+            el.LayoutTransform = new ScaleTransform(fs, fs);
 
         var dir = forward ? 26.0 : -26.0;
         var tg = new TransformGroup();

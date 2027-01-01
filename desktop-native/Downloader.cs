@@ -19,6 +19,51 @@ public static class Downloader
 
     public static bool IsRunning(string key) => States.TryGetValue(key, out var s) && s.File is null && s.Error is null;
 
+    public static double ProgressOf(string key) => States.TryGetValue(key, out var s) ? Math.Round(s.Progress * 100) : 0;
+
+    /// <summary>下载一个应用：商店应用先让服务端解析 APK 直链，再走统一下载。</summary>
+    public static async Task StartAppAsync(AppItem app)
+    {
+        if (IsRunning(app.Id)) return;
+        var url = app.DownloadUrl;
+        var name = FileNameOf(app);
+        if (string.IsNullOrWhiteSpace(url) || app.Type == "store")
+        {
+            Set(app.Id, new DownloadState(0, 0, 0, null, null));
+            try
+            {
+                var resolved = await Api.StoreApk(app.Id);
+                if (!string.IsNullOrWhiteSpace(resolved)) url = resolved;
+            }
+            catch (Exception ex)
+            {
+                Set(app.Id, new DownloadState(0, 0, 0, null, "解析下载地址失败：" + ex.Message));
+                return;
+            }
+        }
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            Set(app.Id, new DownloadState(0, 0, 0, null, "暂时拿不到下载地址，可去官网下载"));
+            return;
+        }
+        await StartAsync(app.Id, url, name);
+    }
+
+    public static string FileNameOf(AppItem app)
+    {
+        if (!string.IsNullOrWhiteSpace(app.DownloadUrl))
+        {
+            try
+            {
+                var file = Path.GetFileName(new Uri(Api.Abs(app.DownloadUrl)).AbsolutePath);
+                if (!string.IsNullOrWhiteSpace(file) && file.Contains('.')) return file;
+            }
+            catch { }
+        }
+        var baseName = string.IsNullOrWhiteSpace(app.Name) ? "app" : app.Name.Replace(" ", "-");
+        return app.Type == "store" ? baseName + ".apk" : baseName + ".bin";
+    }
+
     public static async Task StartAsync(string key, string url, string fileName)
     {
         if (IsRunning(key)) return;

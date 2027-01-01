@@ -30,11 +30,90 @@ public class DetailView : UserControl
         try
         {
             var app = await Api.Detail(_id);
+            if (app.Adult && !Prefs.AgeVerified)
+            {
+                RenderAdultGate(app);
+                return;
+            }
             List<Review> reviews;
             try { reviews = await Api.Reviews(_id); } catch { reviews = new(); }
             Render(app, reviews);
             _timer.Tick += (_, _) => UpdateDownload(app);
             _timer.Start();
+        }
+        catch (Exception ex)
+        {
+            _page.Children.Add(UiKit.T("加载失败：" + ex.Message, 13, false, "OnSurfVar"));
+        }
+    }
+
+    /// <summary>成人内容确认：先提示已标记，再填出生日期，满 18 岁才放行。</summary>
+    private void RenderAdultGate(AppItem app)
+    {
+        _page.Children.Clear();
+        var card = new StackPanel();
+        card.Children.Add(UiKit.T("Git App-Store 已标记成人内容", 20, true));
+        card.Children.Add(UiKit.T("这个应用包含仅供成年人查看的内容。继续之前请填写你的出生日期。", 12.5, false, "OnSurfVar"));
+
+        var inputRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
+        var birth = new TextBox
+        {
+            Style = (Style)Application.Current.Resources["PillText"],
+            Width = 180,
+            Text = "",
+            ToolTip = "格式：1998-05-20",
+        };
+        inputRow.Children.Add(birth);
+        var tip = UiKit.T("格式 YYYY-MM-DD", 11.5, false, "OnSurfVar");
+        tip.Margin = new Thickness(10, 0, 0, 0);
+        inputRow.Children.Add(tip);
+        card.Children.Add(inputRow);
+
+        var msg = UiKit.T("", 12, false, "OnSurfVar");
+        msg.Margin = new Thickness(0, 8, 0, 0);
+        card.Children.Add(msg);
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
+        actions.Children.Add(UiKit.Pill("我已满 18 岁，继续", (_, _) =>
+        {
+            var text = (birth.Text ?? "").Trim();
+            if (!DateTime.TryParse(text, out var date) || date.Year < 1900 || date > DateTime.Today)
+            {
+                msg.Text = "出生日期格式不对，请按 1998-05-20 这样填";
+                msg.Foreground = UiKit.B("ErrorBrush");
+                return;
+            }
+            var age = DateTime.Today.Year - date.Year - (DateTime.Today.DayOfYear < date.DayOfYear ? 1 : 0);
+            if (age < 18)
+            {
+                msg.Text = $"你今年 {age} 岁，未满 18 岁不能查看这个应用";
+                msg.Foreground = UiKit.B("ErrorBrush");
+                return;
+            }
+            Prefs.VerifyAge();
+            _page.Children.Clear();
+            _page.Children.Add(UiKit.T("应用详情", 22, true));
+            _ = ReloadAsync();
+        }, primary: true));
+        var back = UiKit.Pill("返回", (_, _) => MainWindow.Instance?.Back(), primary: false);
+        back.Margin = new Thickness(10, 0, 0, 0);
+        actions.Children.Add(back);
+        card.Children.Add(actions);
+
+        _page.Children.Add(UiKit.Card(card, "SurfLow", 24, new Thickness(0, 18, 0, 10)));
+        _page.Children.Add(UiKit.T($"应用：{app.Name} · {app.Developer}", 11.5, false, "OnSurfVar"));
+    }
+
+    private void OnLoadedNoop(object sender, RoutedEventArgs e) { }
+
+    private async System.Threading.Tasks.Task ReloadAsync()
+    {
+        try
+        {
+            var app = await Api.Detail(_id);
+            List<Review> reviews;
+            try { reviews = await Api.Reviews(_id); } catch { reviews = new(); }
+            Render(app, reviews);
         }
         catch (Exception ex)
         {
@@ -73,6 +152,13 @@ public class DetailView : UserControl
         var dlHost = new StackPanel();
         actions.Children.Add(dlHost);
         BuildDownloadButton(app, dlHost);
+
+        if (!string.IsNullOrWhiteSpace(app.StoreUrl))
+        {
+            var official = UiKit.Pill("官网下载", (_, _) => MainWindow.Instance?.OpenBrowser(app.StoreUrl, app.Name), primary: false);
+            official.Margin = new Thickness(10, 0, 0, 0);
+            actions.Children.Add(official);
+        }
 
         if (!string.IsNullOrWhiteSpace(app.SourceUrl))
         {
@@ -255,24 +341,47 @@ public class DetailView : UserControl
     private void BuildDownloadButton(AppItem app, StackPanel host)
     {
         host.Children.Clear();
-        if (!Downloader.States.TryGetValue(app.Id, out var st) || (st.File == null && st.Error == null))
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(UiKit.DownloadChip(app, 110));
+        host.Children.Add(row);
+
+        var bar = new ProgressBar
         {
-            host.Children.Add(UiKit.Pill(Downloader.IsRunning(app.Id) ? "下载中…" : "下载", (_, _) =>
-                _ = Downloader.StartAsync(app.Id, app.DownloadUrl, FileNameOf(app))));
-            return;
-        }
-        if (st.Error != null)
+            Height = 4,
+            Width = 220,
+            Margin = new Thickness(0, 8, 0, 0),
+            Background = UiKit.B("SurfHigh"),
+            Foreground = UiKit.B("Primary"),
+            BorderThickness = new Thickness(0),
+            Minimum = 0,
+            Maximum = 100,
+            Visibility = Visibility.Collapsed,
+        };
+        host.Children.Add(bar);
+
+        var reveal = UiKit.Pill("打开所在文件夹", (_, _) =>
         {
-            var retry = UiKit.Pill("重试下载", (_, _) => _ = Downloader.StartAsync(app.Id, app.DownloadUrl, FileNameOf(app)));
-            host.Children.Add(retry);
-            host.Children.Add(UiKit.T(st.Error, 11, false, "OnSurfVar"));
-            return;
-        }
-        var btn = UiKit.Pill("打开安装", (_, _) => Downloader.Open(st.File!));
-        host.Children.Add(btn);
-        var reveal = UiKit.Pill("打开所在文件夹", (_, _) => Downloader.RevealInFolder(st.File!), primary: false);
-        reveal.Margin = new Thickness(8, 0, 0, 0);
+            if (Downloader.States.TryGetValue(app.Id, out var s) && s.File != null) Installer.OpenFolder(s.File!);
+        }, primary: false);
+        reveal.Visibility = Visibility.Collapsed;
+        reveal.Margin = new Thickness(0, 8, 0, 0);
         host.Children.Add(reveal);
+
+        void OnChanged(string key, DownloadState st)
+        {
+            if (key != app.Id) return;
+            Dispatcher.Invoke(() =>
+            {
+                var running = st.File == null && st.Error == null;
+                bar.Visibility = running && st.Total > 0 ? Visibility.Visible : Visibility.Collapsed;
+                bar.Value = st.Progress * 100;
+                reveal.Visibility = st.File != null ? Visibility.Visible : Visibility.Collapsed;
+            });
+        }
+
+        Downloader.Changed += OnChanged;
+        Unloaded += (_, _) => Downloader.Changed -= OnChanged;
+        if (Downloader.States.TryGetValue(app.Id, out var cur)) OnChanged(app.Id, cur);
     }
 
     private void UpdateDownload(AppItem app)

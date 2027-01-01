@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text;
@@ -61,7 +62,7 @@ public static class Api
     {
         var url = path.StartsWith("http") ? path : Base + path;
         var r = new HttpRequestMessage(m, url);
-        r.Headers.Add("User-Agent", "GitAppStore-Desktop/1.2");
+        r.Headers.Add("User-Agent", "GitAppStore-Desktop/1.3");
         if (!string.IsNullOrWhiteSpace(Token)) r.Headers.Add("Authorization", "Bearer " + Token);
         return r;
     }
@@ -198,6 +199,49 @@ public static class Api
 
     public static Task<Meta> Meta() => GetJson<Meta>("/api/meta");
 
+    /// <summary>我的资料（昵称 / 简介 / 头像）。</summary>
+    public static async Task<Profile> Me()
+    {
+        var text = await GetText("/api/me");
+        using var doc = JsonDocument.Parse(text);
+        var el = doc.RootElement.TryGetProperty("user", out var u) ? u : doc.RootElement;
+        return el.Deserialize<Profile>(Json) ?? new Profile();
+    }
+
+    public static async Task<Profile> UpdateProfile(string? name = null, string? bio = null, string? avatar = null)
+    {
+        var body = new Dictionary<string, object?>();
+        if (name != null) body["name"] = name;
+        if (bio != null) body["bio"] = bio;
+        if (avatar != null) body["avatar"] = avatar;
+        using var doc = await PostJson("/api/me", body);
+        if (doc.RootElement.TryGetProperty("user", out var u))
+            return u.Deserialize<Profile>(Json) ?? new Profile();
+        return new Profile();
+    }
+
+    /// <summary>商店应用的官方版本信息（用于真实版本比对）。</summary>
+    public static async Task<List<StoreVersion>> StoreVersions(IEnumerable<(string pkg, string name)> items, CancellationToken ct = default)
+    {
+        var list = items.Where(i => !string.IsNullOrWhiteSpace(i.pkg)).Take(120)
+            .Select(i => new { packageName = i.pkg, name = i.name }).ToList();
+        if (list.Count == 0) return new();
+        using var doc = await PostJson("/api/store/versions", new { items = list }, ct);
+        var result = new List<StoreVersion>();
+        if (doc.RootElement.TryGetProperty("items", out var arr) && arr.ValueKind == JsonValueKind.Array)
+            foreach (var e in arr.EnumerateArray()) result.Add(e.Deserialize<StoreVersion>(Json) ?? new StoreVersion());
+        return result;
+    }
+
+    /// <summary>商店应用的 APK 直链（服务端现解析）。</summary>
+    public static async Task<string> StoreApk(string appId)
+    {
+        var text = await GetText("/api/store/apk?id=" + Uri.EscapeDataString(appId));
+        using var doc = JsonDocument.Parse(text);
+        if (doc.RootElement.TryGetProperty("url", out var u)) return Abs(u.GetString() ?? "");
+        return "";
+    }
+
     public static Task<JsonDocument> SendCode(string email, string purpose = "register") =>
         PostJson("/api/auth/send-code", new { email, purpose });
 
@@ -210,10 +254,12 @@ public static class Api
     public static Task<JsonDocument> PostReview(string appId, int rating, string content, List<string> media) =>
         PostJson("/api/reviews", new { appId, rating, content, media });
 
-    public static async Task<string> UploadMedia(string file, CancellationToken ct = default)
+    public static async Task<string> UploadMedia(string file, string? name = null, CancellationToken ct = default)
     {
         var bytes = await File.ReadAllBytesAsync(file, ct);
-        using var req = Req(HttpMethod.Post, "/api/media");
+        var path = "/api/media";
+        if (!string.IsNullOrWhiteSpace(name)) path += "?name=" + Uri.EscapeDataString(name);
+        using var req = Req(HttpMethod.Post, path);
         req.Content = new ByteArrayContent(bytes);
         req.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
         using var res = await Http.SendAsync(req, ct);
@@ -229,4 +275,27 @@ public class ApiException : Exception
 {
     public int Code { get; }
     public ApiException(int code, string message) : base(message) { Code = code; }
+}
+
+public class Profile
+{
+    [System.Text.Json.Serialization.JsonPropertyName("name")] public string Name { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("email")] public string Email { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("bio")] public string Bio { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("avatar")] public string Avatar { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("reviews")] public int Reviews { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("favorites")] public int Favorites { get; set; }
+}
+
+public class StoreVersion
+{
+    [System.Text.Json.Serialization.JsonPropertyName("packageName")] public string PackageName { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("name")] public string Name { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("found")] public bool Found { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("version")] public string Version { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("size")] public long Size { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("developer")] public string Developer { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("updatedAt")] public string UpdatedAt { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("apkUrl")] public string ApkUrl { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("storeUrl")] public string StoreUrl { get; set; } = "";
 }

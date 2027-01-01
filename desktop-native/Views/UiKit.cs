@@ -83,12 +83,13 @@ public static class UiKit
 
     /// <summary>异步把图片塞进容器（URI 加载，由 WPF 后台下载，不阻塞 UI）。</summary>
     public static void FillImage(Border host, string url, Stretch stretch = Stretch.UniformToFill, double fadeMs = 220, bool priority = false,
-        double clipW = 0, double clipH = 0, double clipR = 0)
+        double clipW = 0, double clipH = 0, double clipR = 0, double pad = 0)
     {
         if (string.IsNullOrWhiteSpace(url)) return;
         var bmp = Img(url);
         if (bmp == null) return;
         var img = new Image { Source = bmp, Stretch = stretch, Opacity = 0 };
+        if (pad > 0) img.Margin = new Thickness(pad);
         if (clipW > 0 && clipH > 0)
             img.Clip = new RectangleGeometry(new Rect(0, 0, clipW, clipH), clipR, clipR);
         host.Child = img;
@@ -98,14 +99,15 @@ public static class UiKit
 
     public static Border IconBox(AppItem app, double size = 56, double radius = 16, bool priority = false)
     {
+        // 统一容器：白底 + 圆角 + 等比缩放，所有应用图标视觉尺寸一致（与手机端完全相同）
         var border = new Border
         {
             Width = size, Height = size,
             CornerRadius = new CornerRadius(radius),
-            Background = B("SurfHighest"),
+            Background = string.IsNullOrWhiteSpace(app.Icon) ? (Brush)B("SurfHighest") : Brushes.White,
             ClipToBounds = true,
         };
-        border.Child = new TextBlock
+        var letter = new TextBlock
         {
             Text = app.Name.Length > 0 ? app.Name[..1] : "?",
             FontSize = size * 0.4, FontWeight = FontWeights.Bold,
@@ -113,8 +115,60 @@ public static class UiKit
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        FillImage(border, app.Icon, clipW: size, clipH: size, clipR: radius);
+        border.Child = letter;
+        if (!string.IsNullOrWhiteSpace(app.Icon))
+        {
+            FillImage(border, app.Icon, Stretch.Uniform, clipW: size, clipH: size, clipR: radius,
+                pad: size * 0.08);
+        }
         return border;
+    }
+
+    /// <summary>列表行里的下载按钮：未下载显示「下载」，下载中显示百分比，完成后显示「安装」。</summary>
+    public static Button DownloadChip(AppItem app, double width = 92)
+    {
+        var btn = new Button
+        {
+            Style = (Style)Application.Current.Resources["Ghost"],
+            Height = 32,
+            MinWidth = width,
+            Padding = new Thickness(10, 0, 10, 0),
+            FontSize = 12,
+            Cursor = Cursors.Hand,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        void Refresh(DownloadState? st)
+        {
+            if (st == null) { btn.Content = "下载"; btn.IsEnabled = true; return; }
+            if (st.File != null) { btn.Content = "安装"; btn.IsEnabled = true; return; }
+            if (st.Error != null) { btn.Content = "重试"; btn.IsEnabled = true; return; }
+            btn.Content = st.Total > 0 ? $"{(int)Math.Round(st.Progress * 100)}%" : "下载中";
+            btn.IsEnabled = false;
+        }
+
+        void OnChanged(string key, DownloadState st)
+        {
+            if (key != app.Id) return;
+            btn.Dispatcher.Invoke(() => Refresh(st));
+        }
+
+        Downloader.Changed += OnChanged;
+        btn.Unloaded += (_, _) => Downloader.Changed -= OnChanged;
+
+        btn.Click += async (_, _) =>
+        {
+            if (Downloader.States.TryGetValue(app.Id, out var st) && st.File != null)
+            {
+                var tip = Installer.Install(app, st.File!);
+                MainWindow.Instance?.Toast(tip);
+                return;
+            }
+            await Downloader.StartAppAsync(app);
+        };
+
+        Refresh(Downloader.States.TryGetValue(app.Id, out var cur) ? cur : null);
+        return btn;
     }
 
     public static Border Seal(string text = "开源", double size = 10)
@@ -165,7 +219,7 @@ public static class UiKit
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(104) });
 
         var icon = IconBox(app);
         grid.Children.Add(icon);
@@ -190,11 +244,17 @@ public static class UiKit
         Grid.SetColumn(mid, 1);
         grid.Children.Add(mid);
 
-        var ver = T(app.Version, 11, false, "OnSurfVar", wrap: false);
-        ver.MinWidth = 52;
-        ver.TextAlignment = TextAlignment.Right;
-        Grid.SetColumn(ver, 2);
-        grid.Children.Add(ver);
+        var right = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Width = 100 };
+        var ver = T(app.Version, 10.5, false, "OnSurfVar", wrap: false);
+        ver.TextAlignment = TextAlignment.Center;
+        ver.HorizontalAlignment = HorizontalAlignment.Center;
+        right.Children.Add(ver);
+        var chip = DownloadChip(app, 92);
+        chip.HorizontalAlignment = HorizontalAlignment.Center;
+        chip.Margin = new Thickness(0, 6, 0, 0);
+        right.Children.Add(chip);
+        Grid.SetColumn(right, 2);
+        grid.Children.Add(right);
 
         var card = Card(grid);
         card.Cursor = Cursors.Hand;

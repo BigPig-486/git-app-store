@@ -1,9 +1,9 @@
-﻿Unicode true
+Unicode true
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 
 !define APPNAME "Git App-Store"
-!define APPVERSION "1.2.0"
+!define APPVERSION "1.3.0"
 !define PUBLISHER "Git App-Store"
 !define APPEXE "GitAppStore.exe"
 !define INSTDIR_REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\GitAppStore"

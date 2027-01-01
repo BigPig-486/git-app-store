@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 
 namespace GitAppStore.Views;
 
@@ -18,13 +17,16 @@ public partial class HomeView : UserControl
 
     private async System.Threading.Tasks.Task LoadAsync()
     {
+        LoadingTip.Text = "正在加载…";
         try
         {
             var featured = await Api.List("featured", size: 12);
-            FeatureList.ItemsSource = featured.Items;
+            FeatureList.Children.Clear();
+            foreach (var app in featured.Items)
+                FeatureList.Children.Add(UiKit.FeatureCard(app, a => MainWindow.Instance?.OpenDetail(a.Id)));
 
             var list = await Api.List(_tab, size: 40);
-            AppList.ItemsSource = list.Items;
+            RenderList(list.Items);
 
             var meta = await Api.Meta();
             StatApps.Text = (meta.Apps > 0 ? meta.Apps : list.Total).ToString();
@@ -32,12 +34,20 @@ public partial class HomeView : UserControl
             StatUsersBox.Visibility = meta.Users > 0 ? Visibility.Visible : Visibility.Collapsed;
             StatReviews.Text = meta.Reviews.ToString();
             StatReviewsBox.Visibility = meta.Reviews > 0 ? Visibility.Visible : Visibility.Collapsed;
+            LoadingTip.Text = list.Items.Count == 0 ? "这个分类暂时没有应用" : "";
         }
         catch (Exception ex)
         {
-            AppList.ItemsSource = null;
-            MessageBox.Show("加载失败：" + ex.Message, "Git App-Store", MessageBoxButton.OK, MessageBoxImage.Warning);
+            AppList.Children.Clear();
+            LoadingTip.Text = "加载失败：" + ex.Message;
         }
+    }
+
+    private void RenderList(System.Collections.Generic.List<AppItem> items)
+    {
+        AppList.Children.Clear();
+        foreach (var app in items)
+            AppList.Children.Add(UiKit.Row(app, a => MainWindow.Instance?.OpenDetail(a.Id)));
     }
 
     private async void Tab_Checked(object sender, RoutedEventArgs e)
@@ -45,28 +55,16 @@ public partial class HomeView : UserControl
         if (sender is RadioButton rb && rb.Tag is string t && t != _tab)
         {
             _tab = t;
-            try { AppList.ItemsSource = (await Api.List(_tab, size: 40)).Items; } catch { }
+            LoadingTip.Text = "正在加载…";
+            try
+            {
+                var list = await Api.List(_tab, size: 40);
+                RenderList(list.Items);
+                LoadingTip.Text = list.Items.Count == 0 ? "这个分类暂时没有应用" : "";
+            }
+            catch (Exception ex) { LoadingTip.Text = "加载失败：" + ex.Message; }
         }
     }
 
-    private void Row_Click(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is FrameworkElement fe && fe.Tag is string id && !string.IsNullOrWhiteSpace(id))
-            MainWindow.Instance?.OpenDetail(id);
-    }
-
     private void GoSearch_Click(object sender, RoutedEventArgs e) => MainWindow.Instance?.Navigate("search");
-
-    private void DlSplit_Click(object sender, RoutedEventArgs e)
-    {
-        var menu = new ContextMenu();
-        var win = new MenuItem { Header = "下载 Windows 版（.exe 安装包）" };
-        win.Click += (_, _) => Downloader.Open(Api.Base + "/downloads/GitAppStore-1.2.0-Setup.exe");
-        var apk = new MenuItem { Header = "下载 Android 版（.apk）" };
-        apk.Click += (_, _) => Downloader.Open(Api.Base + "/downloads/GitAppStore-1.2.0.apk");
-        menu.Items.Add(win);
-        menu.Items.Add(apk);
-        menu.PlacementTarget = (UIElement)sender;
-        menu.IsOpen = true;
-    }
 }

@@ -41,9 +41,14 @@ public class AppItem
     [JsonPropertyName("tags")] public List<string> Tags { get; set; } = new();
     [JsonPropertyName("changelog")] public string Changelog { get; set; } = "";
     [JsonPropertyName("rating")] public Rating Rating { get; set; } = new();
+    [JsonPropertyName("color")] public string Color { get; set; } = "";
+    [JsonPropertyName("storeUrl")] public string StoreUrl { get; set; } = "";
+    [JsonPropertyName("platform")] public List<string> Platform { get; set; } = new();
+    [JsonPropertyName("adult")] public bool Adult { get; set; }
 
     public bool OpenSource => !string.IsNullOrWhiteSpace(License) || SourceUrl.Contains("github.com");
     public string TypeLabel => Type == "store" ? "商店应用" : Type == "custom" ? "自制应用" : "GitHub 开源";
+    public bool TargetsWindows => Platform.Exists(p => p.Contains("windows", System.StringComparison.OrdinalIgnoreCase));
     public string SizeText => Size <= 0 ? "" : Size < 1024 * 1024
         ? $"{Size / 1024.0:F0} KB"
         : Size < 1024L * 1024 * 1024 ? $"{Size / 1024.0 / 1024.0:F1} MB" : $"{Size / 1024.0 / 1024.0 / 1024.0:F2} GB";

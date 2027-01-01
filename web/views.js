@@ -896,7 +896,7 @@ function downloadFile(url, appId, version, nameHint) {
 }
 
 /* ---------------- 下载：网页直接走浏览器下载；客户端交给系统下载器 ---------------- */
-const DL = { apk: '/downloads/GitAppStore-1.3.0.apk', win: '/downloads/GitAppStore-1.2.0-Setup.exe' };
+const DL = { apk: '/downloads/GitAppStore-1.3.0.apk', win: '/downloads/GitAppStore-1.3.0-Setup.exe' };
 
 function downloadFile(url, appId, version, nameHint) {
   if (!url || url === 'undefined' || url === 'null') {
@@ -1010,7 +1010,7 @@ async function viewSettings() {
       <div class="list">
         <button class="list-item" data-act="dl-win">
           <span class="li__lead">${icon('desktop_windows')}</span>
-          <span class="li__body"><span class="li__title">下载 Windows 电脑版</span><span class="li__sup">.exe 安装包（NSIS），自定义无边框窗口</span></span>
+          <span class="li__body"><span class="li__title">下载 Windows 电脑版</span><span class="li__sup">.exe 单文件安装包，双击装好直接打开</span></span>
           <span class="li__trail">${icon('download')}</span>
         </button>
         <button class="list-item" data-act="dl-apk">
